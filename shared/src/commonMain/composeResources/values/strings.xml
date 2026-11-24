@@ -331,6 +331,13 @@
     <string name="orden_confirmar_pregunta">¿Enviar la orden?</string>
     <string name="orden_enviada_titulo">¡Orden enviada!</string>
     <string name="orden_enviada_mensaje">Te avisaremos cuando el local confirme tu orden. Puedes ver su estado en «Órdenes».</string>
+    <string name="enviar_por_whatsapp">Enviar por WhatsApp</string>
+    <string name="orden_whatsapp_pregunta">Se abrirá WhatsApp con tu pedido y dirección de entrega. ¿Continuar?</string>
+    <string name="orden_whatsapp_enviado_titulo">¿Enviaste tu pedido?</string>
+    <string name="orden_whatsapp_enviado_mensaje">Si ya enviaste el mensaje por WhatsApp, vaciaremos tu carrito.</string>
+    <string name="orden_whatsapp_si_enviado">Sí, lo envié</string>
+    <string name="orden_whatsapp_no_enviado">Aún no</string>
+    <string name="orden_whatsapp_error_abrir">No se pudo abrir WhatsApp. Verifica que esté instalado.</string>
 
     <!-- CARRITO -->
     <string name="carrito_ayuda">Toca un producto para editarlo · desliza a la izquierda para quitarlo</string>

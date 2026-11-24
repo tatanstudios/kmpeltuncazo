@@ -385,6 +385,20 @@ data class ModeloInformacionOrdenParaEnviar(
     @SerialName("estado_texto") val estadoTexto: String? = null,
     @SerialName("estado_detalle") val estadoDetalle: String? = null,
     @SerialName("productos") val productos: List<ModeloResumenProductoOrden> = emptyList(),
+    // 1 = solo orden normal, 2 = solo WhatsApp, 3 = ambas (1 por defecto si la API es anterior)
+    @SerialName("modo_pedido") val modoPedido: Int = 1,
+    @SerialName("whatsapp") val whatsapp: String? = null,
+)
+
+/** Respuesta de "enviar por WhatsApp": enlace wa.me con el pedido ya escrito. */
+@Serializable
+data class ModeloOrdenWhatsapp(
+    @SerialName("success") val success: Int = 0,
+    @SerialName("titulo") val titulo: String? = null,
+    @SerialName("mensaje") val mensaje: String? = null,
+    @SerialName("numero") val numero: String? = null,
+    @SerialName("texto") val texto: String? = null,
+    @SerialName("url") val url: String? = null,
 )
 
 /** Fila del resumen del pedido antes de enviarlo. */

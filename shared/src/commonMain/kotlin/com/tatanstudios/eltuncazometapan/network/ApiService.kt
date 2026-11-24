@@ -7,6 +7,7 @@ import com.tatanstudios.eltuncazometapan.model.modelos.ModeloInformacionOrdenPar
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloInformacionProducto
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloInformacionProductoEditar
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloMenuPrincipal
+import com.tatanstudios.eltuncazometapan.model.modelos.ModeloOrdenWhatsapp
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloOrdenes
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloOrdenesIndividual
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloProductos
@@ -189,6 +190,12 @@ class ApiService(private val client: HttpClient = createHttpClient()) {
             append("clienteid", idcliente)
             opcional("nota", nota)
             opcional("version", version)
+        }
+
+    suspend fun enviarOrdenWhatsapp(idcliente: String, nota: String?): ModeloOrdenWhatsapp =
+        post("cliente/proceso/orden/whatsapp") {
+            append("clienteid", idcliente)
+            opcional("nota", nota)
         }
 
     // ---------------- ORDENES ----------------

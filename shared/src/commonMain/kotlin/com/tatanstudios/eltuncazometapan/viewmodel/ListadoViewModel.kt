@@ -10,6 +10,7 @@ import com.tatanstudios.eltuncazometapan.model.modelos.ModeloInformacionOrdenPar
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloInformacionProducto
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloInformacionProductoEditar
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloMenuPrincipal
+import com.tatanstudios.eltuncazometapan.model.modelos.ModeloOrdenWhatsapp
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloOrdenes
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloOrdenesIndividual
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloProductos
@@ -306,6 +307,12 @@ class InformacionOrdenParaEnviarViewModel : PeticionViewModel<ModeloInformacionO
 class EnviarOrdenFinalViewModel : PeticionViewModel<ModeloDatosBasicos>() {
     fun enviarOrdenRetrofit(idcliente: String, nota: String?, version: String?) = ejecutar {
         enviarOrdenFinal(idcliente, nota, version)
+    }
+}
+
+class EnviarOrdenWhatsappViewModel : PeticionViewModel<ModeloOrdenWhatsapp>() {
+    fun enviarOrdenWhatsappRetrofit(idcliente: String, nota: String?) = ejecutar {
+        enviarOrdenWhatsapp(idcliente, nota)
     }
 }
 

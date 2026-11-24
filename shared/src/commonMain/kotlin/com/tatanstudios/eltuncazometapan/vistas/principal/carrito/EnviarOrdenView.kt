@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.ReceiptLong
@@ -53,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -76,7 +78,9 @@ import com.tatanstudios.eltuncazometapan.model.modelos.ModeloResumenProductoOrde
 import com.tatanstudios.eltuncazometapan.model.rutas.Routes
 import com.tatanstudios.eltuncazometapan.resources.*
 import com.tatanstudios.eltuncazometapan.ui.theme.AppColors
+import com.tatanstudios.eltuncazometapan.viewmodel.BorrarCarritoComprasViewModel
 import com.tatanstudios.eltuncazometapan.viewmodel.EnviarOrdenFinalViewModel
+import com.tatanstudios.eltuncazometapan.viewmodel.EnviarOrdenWhatsappViewModel
 import com.tatanstudios.eltuncazometapan.viewmodel.InformacionOrdenParaEnviarViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -86,15 +90,28 @@ private val colorFondo = Color(0xFFF6F4FA)
 private val colorTexto = Color(0xFF1F1B24)
 private val colorAviso = Color(0xFFE65100)
 private val colorAvisoFondo = Color(0xFFFFF3E0)
+private val colorWhatsapp = Color(0xFF25D366)
 
 @Composable
 fun EnviarOrdenScreen(
     navController: NavHostController,
     viewModel: InformacionOrdenParaEnviarViewModel = viewModel { InformacionOrdenParaEnviarViewModel() },
     viewModelEnviarOrden: EnviarOrdenFinalViewModel = viewModel { EnviarOrdenFinalViewModel() },
+    viewModelWhatsapp: EnviarOrdenWhatsappViewModel = viewModel { EnviarOrdenWhatsappViewModel() },
+    viewModelBorrarCarrito: BorrarCarritoComprasViewModel = viewModel { BorrarCarritoComprasViewModel() },
 ) {
     val ctx = LocalPlatformContext.current
     val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
+
+    val isLoadingWhatsapp by viewModelWhatsapp.isLoading.collectAsState()
+    val resultadoWhatsapp by viewModelWhatsapp.resultado.collectAsState()
+    val isLoadingBorrar by viewModelBorrarCarrito.isLoading.collectAsState()
+    val resultadoBorrar by viewModelBorrarCarrito.resultado.collectAsState()
+
+    // WhatsApp: confirmar antes de abrir y preguntar al volver si ya se envió
+    var showModalWhatsapp by remember { mutableStateOf(false) }
+    var showModalWhatsappEnviado by remember { mutableStateOf(false) }
 
     val isLoading by viewModel.isLoading.collectAsState()
     val resultado by viewModel.resultado.collectAsState()
@@ -143,11 +160,16 @@ fun EnviarOrdenScreen(
         },
         bottomBar = {
             if (datos != null) {
+                // 1 = solo orden normal, 2 = solo WhatsApp, 3 = ambas
+                val modo = datos.modoPedido
                 BarraConfirmar(
                     total = datos.total ?: "",
                     habilitado = puedeOrdenar,
                     avisoCerrado = if (!localAbierto) "El local está cerrado" else null,
-                    onConfirmar = { showModalConfirmar = true }
+                    mostrarNormal = modo != 2,
+                    mostrarWhatsapp = modo == 2 || modo == 3,
+                    onConfirmar = { showModalConfirmar = true },
+                    onWhatsapp = { showModalWhatsapp = true }
                 )
             }
         },
@@ -331,8 +353,37 @@ fun EnviarOrdenScreen(
                 )
             }
 
+            if (showModalWhatsapp) {
+                CustomModal2Botones(
+                    showDialog = true,
+                    message = stringResource(Res.string.orden_whatsapp_pregunta),
+                    onDismiss = { showModalWhatsapp = false },
+                    onAccept = {
+                        showModalWhatsapp = false
+                        viewModelWhatsapp.enviarOrdenWhatsappRetrofit(idusuario, nota.trim())
+                    },
+                    stringResource(Res.string.si),
+                    stringResource(Res.string.no),
+                )
+            }
+
+            if (showModalWhatsappEnviado) {
+                CustomModal2Botones(
+                    showDialog = true,
+                    message = stringResource(Res.string.orden_whatsapp_enviado_titulo) + "\n\n" +
+                            stringResource(Res.string.orden_whatsapp_enviado_mensaje),
+                    onDismiss = { showModalWhatsappEnviado = false },
+                    onAccept = {
+                        showModalWhatsappEnviado = false
+                        viewModelBorrarCarrito.eliminarCarritoComprasRetrofit(idusuario)
+                    },
+                    stringResource(Res.string.orden_whatsapp_si_enviado),
+                    stringResource(Res.string.orden_whatsapp_no_enviado),
+                )
+            }
+
             if (isLoading && datos == null) LoadingModal(isLoading = true)
-            if (isLoadingEnviarOrden) LoadingModal(isLoading = true)
+            if (isLoadingEnviarOrden || isLoadingWhatsapp || isLoadingBorrar) LoadingModal(isLoading = true)
         }
     }
 
@@ -371,6 +422,45 @@ fun EnviarOrdenScreen(
             5 -> showModalEnviada = true
             else -> CustomToasty(ctx, stringError, ToastType.ERROR)
         }
+    }
+
+    // ── enviar por WhatsApp ──
+    val stringErrorWhatsapp = stringResource(Res.string.orden_whatsapp_error_abrir)
+    resultadoWhatsapp?.getContentIfNotHandled()?.let { result ->
+        when (result.success) {
+            1, 2 -> {
+                modalTitulo = result.titulo ?: "Local cerrado"
+                modalMensaje = result.mensaje ?: "Cerrado"
+                showModalAviso = true
+                viewModel.informacionOrdenParaEnviarRetrofit(idusuario)
+            }
+            3, 4 -> {
+                modalTitulo = result.titulo ?: "Nota"
+                modalMensaje = result.mensaje ?: ""
+                showModalAviso = true
+                viewModel.informacionOrdenParaEnviarRetrofit(idusuario)
+            }
+            5 -> {
+                val url = result.url
+                if (url.isNullOrBlank()) {
+                    CustomToasty(ctx, stringError, ToastType.ERROR)
+                } else {
+                    try {
+                        uriHandler.openUri(url)
+                        // al volver de WhatsApp se pregunta si ya se envió para vaciar el carrito
+                        showModalWhatsappEnviado = true
+                    } catch (_: Exception) {
+                        CustomToasty(ctx, stringErrorWhatsapp, ToastType.ERROR)
+                    }
+                }
+            }
+            else -> CustomToasty(ctx, stringError, ToastType.ERROR)
+        }
+    }
+
+    // ── carrito vaciado después de enviar por WhatsApp ──
+    resultadoBorrar?.getContentIfNotHandled()?.let {
+        navegarAlMenuPrincipal(navController)
     }
 }
 
@@ -502,7 +592,15 @@ private fun AvisoMinimo(faltante: String?, minimo: String?, mensaje: String?, on
 }
 
 @Composable
-private fun BarraConfirmar(total: String, habilitado: Boolean, avisoCerrado: String? = null, onConfirmar: () -> Unit) {
+private fun BarraConfirmar(
+    total: String,
+    habilitado: Boolean,
+    avisoCerrado: String? = null,
+    mostrarNormal: Boolean = true,
+    mostrarWhatsapp: Boolean = false,
+    onConfirmar: () -> Unit,
+    onWhatsapp: () -> Unit = {},
+) {
     Surface(
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         color = Color.White,
@@ -539,26 +637,51 @@ private fun BarraConfirmar(total: String, habilitado: Boolean, avisoCerrado: Str
                     textAlign = TextAlign.Center
                 )
             }
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = onConfirmar,
-                enabled = habilitado,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(26.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AppColors.colorAppPrimary,
-                    contentColor = Color.White,
-                    disabledContainerColor = Color(0xFFBDBDBD),
-                    disabledContentColor = Color.White
-                )
-            ) {
-                Text(
-                    text = stringResource(Res.string.confirmar_orden),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.width(8.dp))
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+            if (mostrarNormal) {
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = onConfirmar,
+                    enabled = habilitado,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(26.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AppColors.colorAppPrimary,
+                        contentColor = Color.White,
+                        disabledContainerColor = Color(0xFFBDBDBD),
+                        disabledContentColor = Color.White
+                    )
+                ) {
+                    Text(
+                        text = stringResource(Res.string.confirmar_orden),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                }
+            }
+            if (mostrarWhatsapp) {
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = onWhatsapp,
+                    enabled = habilitado,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(26.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colorWhatsapp,
+                        contentColor = Color.White,
+                        disabledContainerColor = Color(0xFFBDBDBD),
+                        disabledContentColor = Color.White
+                    )
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(Res.string.enviar_por_whatsapp),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }
