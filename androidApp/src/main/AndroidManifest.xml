@@ -6,6 +6,13 @@
     <!-- Android 13+: permiso para mostrar notificaciones (OneSignal lo pide al iniciar sesión) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!--
+        screenOrientation="portrait" hace que Play Store asuma que la pantalla vertical es obligatoria
+        y oculte la app en tablets, Chromebooks y Android XR. Se marca como opcional:
+        la app sigue mostrándose en vertical donde se pueda.
+    -->
+    <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
+
     <application
         android:name=".TuncazoApp"
         android:allowBackup="true"
