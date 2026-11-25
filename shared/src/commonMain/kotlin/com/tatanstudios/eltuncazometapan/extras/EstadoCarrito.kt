@@ -8,4 +8,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 object EstadoCarrito {
     val cantidad = MutableStateFlow(0)
+
+    /**
+     * Cómo se envían los pedidos según el panel: 1 = solo orden normal, 2 = solo WhatsApp,
+     * 3 = ambas. Con 2 no hay órdenes que ver, así que se oculta el botón "Órdenes".
+     */
+    val modoPedido = MutableStateFlow(1)
 }

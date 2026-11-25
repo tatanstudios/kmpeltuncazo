@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
@@ -270,37 +271,11 @@ fun BloqueTextFieldPassword(
 @Composable
 fun CustomModal1Boton(showDialog: Boolean, message: String, onDismiss: () -> Unit) {
     if (showDialog) {
-        Dialog(onDismissRequest = {}) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxWidth() // Ajusta el ancho al 80% de la pantalla
-                    .background(Color.White, shape = RoundedCornerShape(16.dp))
-                    .padding(16.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(4.dp), // Agrega padding alrededor del contenido
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = message,
-                        fontSize = 18.sp,
-                        color = AppColors.colorNegro,
-                        modifier = Modifier.padding(bottom = 16.dp) // Espacio entre el texto y el botón
-                    )
-                    Button(
-                        onClick = onDismiss,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AppColors.colorAzul,
-                            contentColor = AppColors.colorBlanco,
-                        ),
-                    ) {
-                        Text(text = stringResource(Res.string.aceptar))
-                    }
-                }
-            }
-        }
+        ModalBase(
+            mensaje = message,
+            txtAceptar = stringResource(Res.string.aceptar),
+            onAceptar = onDismiss
+        )
     }
 }
 
@@ -309,52 +284,19 @@ fun CustomModal1BotonTitulo(
     showDialog: Boolean,
     title: String,
     message: String,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    icono: ImageVector? = Icons.Filled.Info,
+    colorIcono: Color = AppColors.colorAppPrimary,
 ) {
     if (showDialog) {
-        Dialog(onDismissRequest = {}) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.White, shape = RoundedCornerShape(16.dp))
-                    .padding(16.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    // Título
-                    Text(
-                        text = title,
-                        fontSize = 20.sp,
-                        color = AppColors.colorNegro,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-
-                    // Mensaje
-                    Text(
-                        text = message,
-                        fontSize = 16.sp,
-                        color = AppColors.colorNegro,
-                        modifier = Modifier.padding(bottom = 16.dp)
-                    )
-
-                    // Botón
-                    Button(
-                        onClick = onDismiss,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AppColors.colorAzul,
-                            contentColor = AppColors.colorBlanco,
-                        ),
-                    ) {
-                        Text(text = stringResource(Res.string.aceptar))
-                    }
-                }
-            }
-        }
+        ModalBase(
+            titulo = title,
+            mensaje = message,
+            icono = icono,
+            colorAceptar = colorIcono,
+            txtAceptar = stringResource(Res.string.aceptar),
+            onAceptar = onDismiss
+        )
     }
 }
 

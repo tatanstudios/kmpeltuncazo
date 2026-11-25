@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.ReceiptLong
@@ -328,13 +329,14 @@ fun EnviarOrdenScreen(
                 CustomModal2Botones(
                     showDialog = true,
                     message = stringResource(Res.string.orden_confirmar_pregunta),
+                    icono = Icons.Filled.ReceiptLong,
                     onDismiss = { showModalConfirmar = false },
                     onAccept = {
                         showModalConfirmar = false
                         viewModelEnviarOrden.enviarOrdenRetrofit(idusuario, nota.trim(), versionLocal)
                     },
-                    stringResource(Res.string.si),
-                    stringResource(Res.string.no),
+                    txtBtnAceptar = stringResource(Res.string.si),
+                    txtBtnCancelar = stringResource(Res.string.no),
                 )
             }
 
@@ -343,6 +345,8 @@ fun EnviarOrdenScreen(
                     showModalEnviada,
                     stringResource(Res.string.orden_enviada_titulo),
                     stringResource(Res.string.orden_enviada_mensaje),
+                    icono = Icons.Filled.CheckCircle,
+                    colorIcono = AppColors.colorVerde,
                     onDismiss = {
                         showModalEnviada = false
                         navController.navigate(Routes.VistaPrincipal.createRoute("ordenes")) {
@@ -356,29 +360,34 @@ fun EnviarOrdenScreen(
             if (showModalWhatsapp) {
                 CustomModal2Botones(
                     showDialog = true,
+                    titulo = stringResource(Res.string.enviar_por_whatsapp),
                     message = stringResource(Res.string.orden_whatsapp_pregunta),
+                    icono = Icons.AutoMirrored.Filled.Send,
+                    colorAceptar = colorWhatsapp,
                     onDismiss = { showModalWhatsapp = false },
                     onAccept = {
                         showModalWhatsapp = false
                         viewModelWhatsapp.enviarOrdenWhatsappRetrofit(idusuario, nota.trim())
                     },
-                    stringResource(Res.string.si),
-                    stringResource(Res.string.no),
+                    txtBtnAceptar = stringResource(Res.string.si),
+                    txtBtnCancelar = stringResource(Res.string.no),
                 )
             }
 
             if (showModalWhatsappEnviado) {
                 CustomModal2Botones(
                     showDialog = true,
-                    message = stringResource(Res.string.orden_whatsapp_enviado_titulo) + "\n\n" +
-                            stringResource(Res.string.orden_whatsapp_enviado_mensaje),
+                    titulo = stringResource(Res.string.orden_whatsapp_enviado_titulo),
+                    message = stringResource(Res.string.orden_whatsapp_enviado_mensaje),
+                    icono = Icons.Filled.CheckCircle,
+                    colorAceptar = colorWhatsapp,
                     onDismiss = { showModalWhatsappEnviado = false },
                     onAccept = {
                         showModalWhatsappEnviado = false
                         viewModelBorrarCarrito.eliminarCarritoComprasRetrofit(idusuario)
                     },
-                    stringResource(Res.string.orden_whatsapp_si_enviado),
-                    stringResource(Res.string.orden_whatsapp_no_enviado),
+                    txtBtnAceptar = stringResource(Res.string.orden_whatsapp_si_enviado),
+                    txtBtnCancelar = stringResource(Res.string.orden_whatsapp_no_enviado),
                 )
             }
 

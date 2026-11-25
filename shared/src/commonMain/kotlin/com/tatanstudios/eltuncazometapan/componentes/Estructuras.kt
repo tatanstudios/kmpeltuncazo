@@ -24,6 +24,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
@@ -145,76 +147,22 @@ fun CustomModal2Botones(
     onDismiss: () -> Unit,
     onAccept: () -> Unit,
     txtBtnAceptar: String,
-    txtBtnCancelar: String
+    txtBtnCancelar: String,
+    titulo: String? = null,
+    icono: ImageVector? = null,
+    colorAceptar: Color = AppColors.colorAppPrimary,
 ) {
     if (showDialog) {
-        Dialog(onDismissRequest = { }) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Color.White,
-                        shape = RoundedCornerShape(16.dp)
-                    )
-                    .padding(16.dp)
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = message,
-                        fontSize = 17.sp,
-                        color = AppColors.colorNegro,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Botón Cancelar (Gris claro)
-                        // padding horizontal reducido: en iOS el diálogo es más angosto
-                        // y con el padding por defecto (24dp) el texto se partía en 2 líneas
-                        val paddingBoton = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-                        Button(
-                            onClick = onDismiss,
-                            modifier = Modifier.weight(1f),
-                            contentPadding = paddingBoton,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = AppColors.colorGrisv2,
-                                contentColor = Color.White
-                            )
-                        ) {
-                            Text(
-                                txtBtnCancelar,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-
-                        // Botón Aceptar (Verde)
-                        Button(
-                            onClick = onAccept,
-                            modifier = Modifier.weight(1f),
-                            contentPadding = paddingBoton,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = AppColors.colorVerde, // Verde
-                                contentColor = Color.White
-                            )
-                        ) {
-                            Text(
-                                txtBtnAceptar,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        ModalBase(
+            mensaje = message,
+            titulo = titulo,
+            icono = icono,
+            colorAceptar = colorAceptar,
+            txtAceptar = txtBtnAceptar,
+            onAceptar = onAccept,
+            txtCancelar = txtBtnCancelar,
+            onCancelar = onDismiss
+        )
     }
 }
 
@@ -358,53 +306,15 @@ fun CustomModalCerrarSesion(
     onAccept: () -> Unit
 ) {
     if (showDialog) {
-        Dialog(onDismissRequest = { }) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Color.White,
-                        shape = RoundedCornerShape(16.dp)
-                    )
-                    .padding(16.dp)
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = message,
-                        fontSize = 18.sp,
-                        color = AppColors.colorNegro,
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        Button(
-                            onClick = onDismiss,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = AppColors.colorGrisv1,
-                                contentColor = AppColors.colorBlanco,
-                            ),
-                        ) {
-                            Text(stringResource(Res.string.no), color = Color.White)
-                        }
-
-                        Button(
-                            onClick = onAccept,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = AppColors.colorAzul,
-                                contentColor = AppColors.colorBlanco
-                            ),
-                        ) {
-                            Text(stringResource(Res.string.si), color = Color.White)
-                        }
-                    }
-                }
-            }
-        }
+        ModalBase(
+            mensaje = message,
+            icono = Icons.AutoMirrored.Filled.Logout,
+            colorAceptar = AppColors.colorRojoApp,
+            txtAceptar = stringResource(Res.string.si),
+            onAceptar = onAccept,
+            txtCancelar = stringResource(Res.string.no),
+            onCancelar = onDismiss
+        )
     }
 }
 

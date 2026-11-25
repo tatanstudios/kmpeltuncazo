@@ -62,9 +62,13 @@ fun PrincipalScreen(navController: NavHostController, selectedScreenVar: String)
     val stringSesionCarrito = stringResource(Res.string.inicia_sesion_para_carrito)
     val stringSesionOrdenes = stringResource(Res.string.inicia_sesion_para_ordenes)
 
-    // si se cierra sesión estando en "ordenes", se vuelve al menú
-    LaunchedEffect(sesion) {
-        if (!sesion && selectedScreen == "ordenes") selectedScreen = "menu"
+    // solo WhatsApp (modo 2): los pedidos no quedan en el panel, no hay órdenes que mostrar
+    val modoPedido by EstadoCarrito.modoPedido.collectAsState()
+    val mostrarOrdenes = modoPedido != 2
+
+    // si se cierra sesión (o se ocultan las órdenes) estando en "ordenes", se vuelve al menú
+    LaunchedEffect(sesion, mostrarOrdenes) {
+        if ((!sesion || !mostrarOrdenes) && selectedScreen == "ordenes") selectedScreen = "menu"
     }
 
     val openCart = {
@@ -82,10 +86,16 @@ fun PrincipalScreen(navController: NavHostController, selectedScreenVar: String)
         }
     }
 
+    // contador de productos en el carrito (se actualiza al cargar el menú)
+    val cantidadCarrito by EstadoCarrito.cantidad.collectAsState()
+    val contadorCarrito = if (sesion) cantidadCarrito else 0
+
     Scaffold(
         bottomBar = {
             BottomAppBarWithCart(
                 selectedScreen = selectedScreen,
+                mostrarOrdenes = mostrarOrdenes,
+                cantidadCarrito = contadorCarrito,
                 onMenuClick = { selectedScreen = "menu" },
                 onOrdersClick = {
                     if (sesion) selectedScreen = "ordenes" else mensajeIniciarSesion = stringSesionOrdenes
@@ -94,10 +104,8 @@ fun PrincipalScreen(navController: NavHostController, selectedScreenVar: String)
             )
         },
         floatingActionButton = {
-            // contador de productos en el carrito (se actualiza al cargar el menú)
-            val cantidadCarrito by EstadoCarrito.cantidad.collectAsState()
-
-            Box {
+            // solo WhatsApp: el carrito va en la barra (donde estaba "Órdenes"), sin botón central
+            if (mostrarOrdenes) Box {
                 FloatingActionButton(
                     onClick = openCart,
                     backgroundColor = Color.White,
@@ -110,25 +118,10 @@ fun PrincipalScreen(navController: NavHostController, selectedScreenVar: String)
                         tint = AppColors.colorAppPrimary
                     )
                 }
-                if (sesion && cantidadCarrito > 0) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(x = 4.dp, y = (-4).dp)
-                            .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFE53935))
-                            .padding(horizontal = 5.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (cantidadCarrito > 99) "99+" else cantidadCarrito.toString(),
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
+                BadgeCarrito(
+                    cantidad = contadorCarrito,
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp)
+                )
             }
         },
         floatingActionButtonPosition = FabPosition.Center,
@@ -161,6 +154,8 @@ fun PrincipalScreen(navController: NavHostController, selectedScreenVar: String)
 @Composable
 fun BottomAppBarWithCart(
     selectedScreen: String,
+    mostrarOrdenes: Boolean,
+    cantidadCarrito: Int,
     onMenuClick: () -> Unit,
     onOrdersClick: () -> Unit,
     onCartClick: () -> Unit
@@ -202,6 +197,35 @@ fun BottomAppBarWithCart(
                 )
             }
 
+            if (!mostrarOrdenes) {
+                // solo WhatsApp: no hay órdenes que ver, el carrito ocupa ese lugar
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onCartClick() }
+                        .padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box {
+                        Icon(
+                            imageVector = Icons.Default.ShoppingCart,
+                            contentDescription = if (cantidadCarrito > 0) "Carrito, $cantidadCarrito productos" else "Carrito",
+                            tint = Color.Gray
+                        )
+                        BadgeCarrito(
+                            cantidad = cantidadCarrito,
+                            modifier = Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-8).dp)
+                        )
+                    }
+                    Text(
+                        text = stringResource(Res.string.carrito),
+                        color = Color.Gray,
+                        fontWeight = FontWeight.Normal
+                    )
+                }
+                return@Row
+            }
+
             Spacer(modifier = Modifier.weight(1f)) // espacio del FAB
 
             Column(
@@ -224,6 +248,27 @@ fun BottomAppBarWithCart(
                 )
             }
         }
+    }
+}
+
+/** Círculo rojo con la cantidad de productos del carrito (no se muestra con 0). */
+@Composable
+private fun BadgeCarrito(cantidad: Int, modifier: Modifier = Modifier) {
+    if (cantidad <= 0) return
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
+            .clip(CircleShape)
+            .background(Color(0xFFE53935))
+            .padding(horizontal = 5.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = if (cantidad > 99) "99+" else cantidad.toString(),
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 

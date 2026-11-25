@@ -31,6 +31,8 @@ data class ModeloMenuPrincipal(
     @SerialName("estado_detalle") val estadoDetalle: String? = null,
     // unidades en el carrito del cliente (0 sin sesión)
     @SerialName("cantidad_carrito") val cantidadCarrito: Int = 0,
+    // 1 = solo orden normal, 2 = solo WhatsApp, 3 = ambas (1 si la API es anterior)
+    @SerialName("modo_pedido") val modoPedido: Int = 1,
 )
 
 
