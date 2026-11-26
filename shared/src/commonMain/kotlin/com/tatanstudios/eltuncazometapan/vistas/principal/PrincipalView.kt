@@ -39,6 +39,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.sp
 import com.tatanstudios.eltuncazometapan.extras.EstadoCarrito
+import androidx.compose.ui.draw.alpha
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -62,17 +63,26 @@ fun PrincipalScreen(navController: NavHostController, selectedScreenVar: String)
     val stringSesionCarrito = stringResource(Res.string.inicia_sesion_para_carrito)
     val stringSesionOrdenes = stringResource(Res.string.inicia_sesion_para_ordenes)
 
-    // solo WhatsApp (modo 2): los pedidos no quedan en el panel, no hay órdenes que mostrar
+    // solo WhatsApp (modo 2): los pedidos no quedan en el panel, no hay órdenes que mostrar.
+    // Mientras carga el menú: carrito a la derecha (bloqueado) y sin botón central.
+    // Al cargar se acomoda según el modo del panel: con orden normal / ambas el carrito
+    // pasa al centro y aparece "Órdenes"; solo WhatsApp se queda como está.
     val modoPedido by EstadoCarrito.modoPedido.collectAsState()
-    val mostrarOrdenes = modoPedido != 2
+    val menuCargado by EstadoCarrito.menuCargado.collectAsState()
+    val bloqueado = !menuCargado
+    val mostrarOrdenes = menuCargado && modoPedido != 2
+    val carritoEnBarra = !mostrarOrdenes
 
-    // si se cierra sesión (o se ocultan las órdenes) estando en "ordenes", se vuelve al menú
-    LaunchedEffect(sesion, mostrarOrdenes) {
-        if ((!sesion || !mostrarOrdenes) && selectedScreen == "ordenes") selectedScreen = "menu"
+    // si se cierra sesión (o el panel cambia a solo WhatsApp) estando en "ordenes", se vuelve al menú
+    LaunchedEffect(sesion, menuCargado, modoPedido) {
+        val soloWhatsapp = menuCargado && modoPedido == 2
+        if ((!sesion || soloWhatsapp) && selectedScreen == "ordenes") selectedScreen = "menu"
     }
 
     val openCart = {
-        if (!sesion) {
+        if (bloqueado) {
+            // aún cargando el menú: no hace nada
+        } else if (!sesion) {
             mensajeIniciarSesion = stringSesionCarrito
         } else if (canClickCart) {
             canClickCart = false
@@ -95,17 +105,21 @@ fun PrincipalScreen(navController: NavHostController, selectedScreenVar: String)
             BottomAppBarWithCart(
                 selectedScreen = selectedScreen,
                 mostrarOrdenes = mostrarOrdenes,
+                carritoEnBarra = carritoEnBarra,
+                bloqueado = bloqueado,
                 cantidadCarrito = contadorCarrito,
                 onMenuClick = { selectedScreen = "menu" },
                 onOrdersClick = {
-                    if (sesion) selectedScreen = "ordenes" else mensajeIniciarSesion = stringSesionOrdenes
+                    if (bloqueado) {
+                        // aún cargando el menú: no hace nada
+                    } else if (sesion) selectedScreen = "ordenes" else mensajeIniciarSesion = stringSesionOrdenes
                 },
                 onCartClick = openCart
             )
         },
         floatingActionButton = {
             // solo WhatsApp: el carrito va en la barra (donde estaba "Órdenes"), sin botón central
-            if (mostrarOrdenes) Box {
+            if (!carritoEnBarra) Box(Modifier.alpha(if (bloqueado) 0.4f else 1f)) {
                 FloatingActionButton(
                     onClick = openCart,
                     backgroundColor = Color.White,
@@ -155,6 +169,8 @@ fun PrincipalScreen(navController: NavHostController, selectedScreenVar: String)
 fun BottomAppBarWithCart(
     selectedScreen: String,
     mostrarOrdenes: Boolean,
+    carritoEnBarra: Boolean,
+    bloqueado: Boolean,
     cantidadCarrito: Int,
     onMenuClick: () -> Unit,
     onOrdersClick: () -> Unit,
@@ -197,12 +213,13 @@ fun BottomAppBarWithCart(
                 )
             }
 
-            if (!mostrarOrdenes) {
-                // solo WhatsApp: no hay órdenes que ver, el carrito ocupa ese lugar
+            if (carritoEnBarra) {
+                // cargando o solo WhatsApp: el carrito va a la derecha (bloqueado mientras carga)
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clickable { onCartClick() }
+                        .alpha(if (bloqueado) 0.4f else 1f)
+                        .clickable(enabled = !bloqueado) { onCartClick() }
                         .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -228,10 +245,14 @@ fun BottomAppBarWithCart(
 
             Spacer(modifier = Modifier.weight(1f)) // espacio del FAB
 
+            if (!mostrarOrdenes) return@Row
+
+            // mientras carga el menú se ve pero bloqueado (no se puede tocar)
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clickable { onOrdersClick() }
+                    .alpha(if (bloqueado) 0.4f else 1f)
+                    .clickable(enabled = !bloqueado) { onOrdersClick() }
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {

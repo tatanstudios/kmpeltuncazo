@@ -136,6 +136,7 @@ fun MenuPrincipalScreen(
                     estadoDetalle = result.estadoDetalle
                     EstadoCarrito.cantidad.value = result.cantidadCarrito
                     EstadoCarrito.modoPedido.value = result.modoPedido
+                    EstadoCarrito.menuCargado.value = true
                     menuCargado = true
                 }
                 else -> {
