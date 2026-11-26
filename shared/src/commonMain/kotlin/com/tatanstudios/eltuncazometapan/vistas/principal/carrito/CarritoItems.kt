@@ -113,6 +113,7 @@ private fun ItemCarritoCard(
     onClick: (ModeloCarritoTemporal) -> Unit
 ) {
     val noDisponible = p.activo == 0
+    val conImagen = p.utilizaImagen == 1 && !p.imagen.isNullOrBlank()
 
     Card(
         modifier = Modifier.fillMaxWidth().clickable { onClick(p) },
@@ -127,22 +128,24 @@ private fun ItemCarritoCard(
             // imagen
             Box(
                 modifier = Modifier
-                    .size(68.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFF2F0F7)),
+                    .size(width = 92.dp, height = 60.dp)
+                    .then(
+                        if (conImagen) Modifier
+                        else Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFFF2F0F7))
+                    ),
                 contentAlignment = Alignment.Center
             ) {
-                if (p.utilizaImagen == 1 && !p.imagen.isNullOrBlank()) {
+                if (conImagen) {
                     AsyncImage(
                         model = ImageRequest.Builder(LocalPlatformContext.current)
                             .data("${ApiConfig.URL_IMAGENES}${p.imagen}")
                             .crossfade(true)
                             .build(),
                         contentDescription = p.nombre,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp)),
                         placeholder = painterResource(Res.drawable.spinloading),
                         error = painterResource(Res.drawable.camaradefecto),
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         alpha = if (noDisponible) 0.4f else 1f
                     )
                 } else {

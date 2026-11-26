@@ -157,7 +157,7 @@ fun ProductoItemCardDeOrden(
     var traeImagen = (producto.utiliza_imagen == 1)
     if (producto.imagen.isNullOrBlank()) traeImagen = false
 
-    val imageSlot = 96.dp
+    val imageSlot = 136.dp
 
     Card(
         modifier = Modifier
@@ -228,7 +228,8 @@ fun ProductoItemCardDeOrden(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .padding(end = 10.dp)
-                    .size(72.dp)
+                    .size(width = 116.dp, height = 76.dp),
+                contentAlignment = Alignment.Center
             ) {
                 if (traeImagen) {
                     AsyncImage(
@@ -240,7 +241,7 @@ fun ProductoItemCardDeOrden(
                         error = painterResource(Res.drawable.camaradefecto),
                         contentDescription = producto.nombreproducto,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp))
                     )
                 } else {
                     Image(

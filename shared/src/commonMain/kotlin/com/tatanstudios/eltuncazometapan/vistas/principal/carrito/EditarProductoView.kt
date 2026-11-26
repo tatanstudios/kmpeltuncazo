@@ -42,6 +42,10 @@ import com.tatanstudios.eltuncazometapan.componentes.LoadingModal
 import com.tatanstudios.eltuncazometapan.componentes.ToastType
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
@@ -153,19 +157,31 @@ fun EditarProductoScreen(
                         if (tieneImagen) {
                             val imagenUrl = "${ApiConfig.URL_IMAGENES}${prod.imagen}"
 
-                            AsyncImage(
-                                model = ImageRequest.Builder(ctx)
-                                    .data(imagenUrl)
-                                    .crossfade(true)
-                                    .build(),
-                                contentDescription = prod.nombre,
+                            // imagen dentro de una tarjeta, ajustada completa (sin recortes)
+                            Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(180.dp),
-                                contentScale = ContentScale.Fit,
-                                placeholder = painterResource(Res.drawable.spinloading),
-                                error = painterResource(Res.drawable.camaradefecto)
-                            )
+                                    .padding(top = 12.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color.White)
+                            ) {
+                                AsyncImage(
+                                    model = ImageRequest.Builder(ctx)
+                                        .data(imagenUrl)
+                                        .crossfade(true)
+                                        .build(),
+                                    contentDescription = prod.nombre,
+                                    modifier = Modifier
+                                        .align(Alignment.CenterHorizontally)
+                                        .padding(10.dp)
+                                        .heightIn(max = 200.dp)
+                                        .clip(RoundedCornerShape(12.dp)),
+                                    contentScale = ContentScale.Fit,
+                                    placeholder = painterResource(Res.drawable.spinloading),
+                                    error = painterResource(Res.drawable.camaradefecto)
+                                )
+                            }
                         }
                     }
 

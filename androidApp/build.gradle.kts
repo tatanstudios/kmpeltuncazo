@@ -11,8 +11,8 @@ android {
         applicationId = "com.tatanstudios.eltuncazometapan"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 19
-        versionName = "3.0.5"
+        versionCode = 20
+        versionName = "3.0.6"
     }
 
     buildTypes {

@@ -38,7 +38,9 @@ import com.tatanstudios.eltuncazometapan.resources.*
 import com.tatanstudios.eltuncazometapan.ui.theme.AppColors
 import org.jetbrains.compose.resources.painterResource
 
-private val tamanoImagen = 84.dp
+// las imágenes de producto son banners horizontales: caja apaisada + Fit para que no se recorten
+private val anchoImagen = 116.dp
+private val altoImagen = 76.dp
 
 /**
  * Producto en la vista "lista": nombre, descripción corta y precio a la izquierda,
@@ -65,7 +67,7 @@ fun ProductoItemCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = tamanoImagen + 24.dp)
+                .heightIn(min = altoImagen + 24.dp)
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -109,9 +111,11 @@ fun ProductoItemCard(
             // imagen (o marcador gris si no tiene)
             Box(
                 modifier = Modifier
-                    .size(tamanoImagen)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFF2F0F7)),
+                    .size(width = anchoImagen, height = altoImagen)
+                    .then(
+                        if (traeImagen) Modifier
+                        else Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFFF2F0F7))
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 if (traeImagen) {
@@ -123,8 +127,9 @@ fun ProductoItemCard(
                         placeholder = painterResource(Res.drawable.spinloading),
                         error = painterResource(Res.drawable.camaradefecto),
                         contentDescription = producto.nombre,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                        contentScale = ContentScale.Fit,
+                        // sin fillMaxSize: la imagen mide lo que el banner y el redondeo cae sobre ella
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp))
                     )
                 } else {
                     Image(
