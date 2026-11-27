@@ -74,6 +74,13 @@ import com.tatanstudios.eltuncazometapan.componentes.primerErrorModificadores
 import com.tatanstudios.eltuncazometapan.componentes.seleccionInicial
 import com.tatanstudios.eltuncazometapan.componentes.seleccionParaEnviar
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloModificadorGrupo
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.gestures.detectTapGestures
 
 @Composable
 fun ElegirProductoScreen(
@@ -136,6 +143,9 @@ fun ElegirProductoScreen(
         }
     }
 
+    // en iPhone el teclado no trae botón para ocultarse: se cierra con "Listo" o tocando fuera
+    val focusManager = LocalFocusManager.current
+
     Scaffold(
         topBar = {
             BarraToolbarColor(
@@ -149,6 +159,7 @@ fun ElegirProductoScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }
         ) {
             producto?.let { prod ->
                 // parsear precio unitario
@@ -304,6 +315,11 @@ fun ElegirProductoScreen(
                                     errorNotaObligatoria = false
                                     notaInput = if (it.length <= 300) it else it.take(300)
                                 },
+                                keyboardOptions = KeyboardOptions(
+                                    capitalization = KeyboardCapitalization.Sentences,
+                                    imeAction = ImeAction.Done
+                                ),
+                                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                                 placeholder = { Text(stringResource(Res.string.nota_para_este_producto)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = false,

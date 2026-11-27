@@ -86,6 +86,13 @@ import com.tatanstudios.eltuncazometapan.viewmodel.InformacionOrdenParaEnviarVie
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.gestures.detectTapGestures
 
 private val colorFondo = Color(0xFFF6F4FA)
 private val colorTexto = Color(0xFF1F1B24)
@@ -150,6 +157,9 @@ fun EnviarOrdenScreen(
     val localAbierto = datos?.abierto != 0
     val puedeOrdenar = datos?.minimo == 1 && localAbierto
 
+    // en iPhone el teclado no trae botón para ocultarse: se cierra con "Listo" o tocando fuera
+    val focusManager = LocalFocusManager.current
+
     Scaffold(
         containerColor = colorFondo,
         topBar = {
@@ -169,8 +179,8 @@ fun EnviarOrdenScreen(
                     avisoCerrado = if (!localAbierto) "El local está cerrado" else null,
                     mostrarNormal = modo != 2,
                     mostrarWhatsapp = modo == 2 || modo == 3,
-                    onConfirmar = { showModalConfirmar = true },
-                    onWhatsapp = { showModalWhatsapp = true }
+                    onConfirmar = { focusManager.clearFocus(); showModalConfirmar = true },
+                    onWhatsapp = { focusManager.clearFocus(); showModalWhatsapp = true }
                 )
             }
         },
@@ -181,6 +191,7 @@ fun EnviarOrdenScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
+                .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }
         ) {
             if (datos != null) {
                 Column(
@@ -280,6 +291,11 @@ fun EnviarOrdenScreen(
                         OutlinedTextField(
                             value = nota,
                             onValueChange = { nota = it.take(300) },
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Sentences,
+                                imeAction = ImeAction.Done
+                            ),
+                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                             placeholder = { Text(stringResource(Res.string.orden_nota_ejemplo), color = Color.Gray) },
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 2,
