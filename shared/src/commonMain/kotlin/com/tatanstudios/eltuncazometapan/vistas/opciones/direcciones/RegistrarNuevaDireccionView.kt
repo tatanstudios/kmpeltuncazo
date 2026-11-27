@@ -67,6 +67,9 @@ import com.tatanstudios.eltuncazometapan.model.rutas.Routes
 import com.tatanstudios.eltuncazometapan.viewmodel.RegistroNuevaDireccionViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 
 @Composable
 fun RegistrarNuevaDireccionScreen(
@@ -95,6 +98,8 @@ fun RegistrarNuevaDireccionScreen(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val keyboardController = LocalSoftwareKeyboardController.current
+    // en iPhone el teclado numérico no trae tecla para ocultarse: se cierra tocando fuera
+    val focusManager = LocalFocusManager.current
 
     var showModal1Boton by remember { mutableStateOf(false) }
     var modalMensajeString by remember { mutableStateOf("") }
@@ -142,6 +147,7 @@ fun RegistrarNuevaDireccionScreen(
                 .background(AppColors.colorAppPrimary)
                 .padding(innerPadding)
                 .imePadding()
+                .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }
         ) {
             Column(
                 modifier = Modifier
@@ -266,6 +272,7 @@ fun RegistrarNuevaDireccionScreen(
                         // Botón guardar
                         Button(
                             onClick = {
+                                focusManager.clearFocus()
                                 keyboardController?.hide()
 
                                 when {

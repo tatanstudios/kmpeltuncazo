@@ -90,6 +90,12 @@ import com.tatanstudios.eltuncazometapan.viewmodel.RegistroNuevaDireccionViewMod
 import com.tatanstudios.eltuncazometapan.viewmodel.SeleccionarDireccionViewModel
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.gestures.detectTapGestures
 
 private val colorFondo = Color(0xFFF6F4FA)
 private val colorTexto = Color(0xFF1F1B24)
@@ -439,6 +445,10 @@ private fun FormularioNuevaDireccion(
     }
     val errorDireccion = if (validar && direccion.isBlank()) "Escribe la dirección" else null
 
+    // en iPhone el teclado numérico no trae tecla para ocultarse: se cierra tocando fuera,
+    // con "Siguiente"/"Listo" o al guardar
+    val focusManager = LocalFocusManager.current
+
     // título fijo con botón cerrar
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 4.dp),
@@ -467,6 +477,7 @@ private fun FormularioNuevaDireccion(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .imePadding() // el teclado no tapa los campos ni el botón
+            .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }
             .padding(horizontal = 20.dp)
             .padding(top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -503,13 +514,15 @@ private fun FormularioNuevaDireccion(
             etiqueta = "Punto de referencia (opcional)",
             icono = Icons.Filled.Place,
             ayuda = "Ej. frente al parque, portón negro",
-            unaLinea = false
+            unaLinea = false,
+            accionTeclado = ImeAction.Done
         )
 
         Spacer(Modifier.height(6.dp))
 
         Button(
             onClick = {
+                focusManager.clearFocus()
                 validar = true
                 if (nombre.isNotBlank() && telefono.length == 8 && direccion.isNotBlank()) onGuardar()
             },
@@ -533,7 +546,9 @@ private fun Campo(
     teclado: KeyboardType = KeyboardType.Text,
     capitalizar: KeyboardCapitalization = KeyboardCapitalization.Sentences,
     unaLinea: Boolean = true,
+    accionTeclado: ImeAction = ImeAction.Next,
 ) {
+    val focusManager = LocalFocusManager.current
     OutlinedTextField(
         value = valor,
         onValueChange = onCambio,
@@ -543,7 +558,15 @@ private fun Campo(
         supportingText = (error ?: ayuda)?.let { texto -> { Text(texto) } },
         singleLine = unaLinea,
         maxLines = if (unaLinea) 1 else 3,
-        keyboardOptions = KeyboardOptions(keyboardType = teclado, capitalization = capitalizar),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = teclado,
+            capitalization = capitalizar,
+            imeAction = accionTeclado
+        ),
+        keyboardActions = KeyboardActions(
+            onNext = { focusManager.moveFocus(FocusDirection.Down) },
+            onDone = { focusManager.clearFocus() }
+        ),
         shape = RoundedCornerShape(14.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = AppColors.colorAppPrimary,
