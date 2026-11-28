@@ -292,7 +292,7 @@ internal fun BarraSubtotal(
             FilaMonto(stringResource(Res.string.carrito_productos_cantidad, cantidadProductos) + " · " + stringResource(Res.string.subtotal), "$$subtotal")
             FilaMonto("Envío", if (cobraEnvio) "$$envio" else "Gratis", colorValor = if (cobraEnvio) colorTexto else AppColors.colorVerde)
 
-            // "Envío gratis en pedidos mayores a $6.00" (solo mientras se cobra envío)
+            // "Envío gratis en pedidos de $6.00 o más" (solo mientras se cobra envío)
             if (cobraEnvio && !envioTexto.isNullOrBlank()) {
                 Text(
                     text = envioTexto,
