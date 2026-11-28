@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MoreVert
@@ -145,7 +146,7 @@ fun MisDireccionesScreen(
             if (datosCargados && direcciones.isNotEmpty()) {
                 Surface(color = Color.White, shadowElevation = 12.dp) {
                     Button(
-                        onClick = { mostrarFormulario = true },
+                        onClick = { registroViewModel.limpiar(); mostrarFormulario = true },
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
@@ -166,7 +167,7 @@ fun MisDireccionesScreen(
             when {
                 !datosCargados -> Unit
 
-                direcciones.isEmpty() -> SinDirecciones(onAgregar = { mostrarFormulario = true })
+                direcciones.isEmpty() -> SinDirecciones(onAgregar = { registroViewModel.limpiar(); mostrarFormulario = true })
 
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -175,7 +176,7 @@ fun MisDireccionesScreen(
                 ) {
                     item {
                         Text(
-                            text = "Toca una dirección para usarla en tus pedidos",
+                            text = "Toca el círculo para usarla en tus pedidos · toca la dirección para editarla",
                             style = MaterialTheme.typography.bodySmall,
                             color = colorSecundario,
                             modifier = Modifier.padding(start = 4.dp, bottom = 2.dp)
@@ -189,6 +190,7 @@ fun MisDireccionesScreen(
                                     scope.launch { DireccionesLocal.seleccionar(dir.id) }
                                 }
                             },
+                            onEditar = { registroViewModel.cargar(dir); mostrarFormulario = true },
                             onEliminar = { direccionABorrar = dir }
                         )
                     }
@@ -218,7 +220,7 @@ fun MisDireccionesScreen(
 
     if (mostrarFormulario) {
         ModalBottomSheet(
-            onDismissRequest = { mostrarFormulario = false },
+            onDismissRequest = { mostrarFormulario = false; registroViewModel.limpiar() },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             // sin arrastre: al hacer scroll del formulario la hoja no intenta cerrarse
             sheetGesturesEnabled = false,
@@ -227,21 +229,35 @@ fun MisDireccionesScreen(
         ) {
             FormularioNuevaDireccion(
                 viewModel = registroViewModel,
-                onCerrar = { mostrarFormulario = false },
+                onCerrar = { mostrarFormulario = false; registroViewModel.limpiar() },
                 onGuardar = {
                     scope.launch {
-                        DireccionesLocal.agregar(
-                            nombre = registroViewModel.nombre.value,
-                            telefono = registroViewModel.telefono.value,
-                            direccion = registroViewModel.direccion.value,
-                            referencia = registroViewModel.puntoReferencia.value,
-                        )
-                        CustomToasty(ctx, stringDireccionOk, ToastType.SUCCESS)
-                        mostrarFormulario = false
-                        registroViewModel.limpiar()
-                        // si se llegó desde "Enviar orden", se regresa a ella con la dirección nueva
-                        if (estadoBotonAtras == 0 && navController.previousBackStackEntry?.destination?.route == Routes.VistaEnviarOrden.route) {
-                            navController.popBackStack()
+                        val idEditando = registroViewModel.editandoId.value
+                        if (idEditando != null) {
+                            DireccionesLocal.actualizar(
+                                id = idEditando,
+                                nombre = registroViewModel.nombre.value,
+                                telefono = registroViewModel.telefono.value,
+                                direccion = registroViewModel.direccion.value,
+                                referencia = registroViewModel.puntoReferencia.value,
+                            )
+                            CustomToasty(ctx, "Dirección actualizada", ToastType.SUCCESS)
+                            mostrarFormulario = false
+                            registroViewModel.limpiar()
+                        } else {
+                            DireccionesLocal.agregar(
+                                nombre = registroViewModel.nombre.value,
+                                telefono = registroViewModel.telefono.value,
+                                direccion = registroViewModel.direccion.value,
+                                referencia = registroViewModel.puntoReferencia.value,
+                            )
+                            CustomToasty(ctx, stringDireccionOk, ToastType.SUCCESS)
+                            mostrarFormulario = false
+                            registroViewModel.limpiar()
+                            // si se llegó desde "Enviar orden", se regresa a ella con la dirección nueva
+                            if (estadoBotonAtras == 0 && navController.previousBackStackEntry?.destination?.route == Routes.VistaEnviarOrden.route) {
+                                navController.popBackStack()
+                            }
                         }
                     }
                 }
@@ -256,28 +272,32 @@ fun MisDireccionesScreen(
 private fun TarjetaDireccion(
     direccion: ModeloDireccionesArray,
     onElegir: () -> Unit,
+    onEditar: () -> Unit,
     onEliminar: () -> Unit,
 ) {
     val elegida = direccion.seleccionado == 1
     var menuAbierto by remember { mutableStateOf(false) }
 
     Card(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onElegir),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onEditar),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = if (elegida) 3.dp else 1.dp),
         border = if (elegida) BorderStroke(2.dp, colorElegida) else BorderStroke(1.dp, Color(0xFFE8E5EE))
     ) {
-        Row(modifier = Modifier.padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
-            Icon(
-                imageVector = if (elegida) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
-                contentDescription = if (elegida) "Dirección elegida" else "Elegir esta dirección",
-                tint = if (elegida) colorElegida else Color(0xFFBDB8C7),
-                modifier = Modifier.size(24.dp).padding(top = 1.dp)
-            )
-            Spacer(Modifier.width(12.dp))
+        Row(modifier = Modifier.padding(start = 2.dp, top = 2.dp, bottom = 14.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
+            // círculo: elige esta dirección para las entregas
+            IconButton(onClick = onElegir) {
+                Icon(
+                    imageVector = if (elegida) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+                    contentDescription = if (elegida) "Dirección elegida" else "Elegir esta dirección",
+                    tint = if (elegida) colorElegida else Color(0xFFBDB8C7),
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+            Spacer(Modifier.width(2.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f).padding(top = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = direccion.nombre ?: "",
@@ -317,6 +337,11 @@ private fun TarjetaDireccion(
                     Icon(Icons.Filled.MoreVert, contentDescription = "Opciones", tint = colorSecundario)
                 }
                 DropdownMenu(expanded = menuAbierto, onDismissRequest = { menuAbierto = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Editar") },
+                        leadingIcon = { Icon(Icons.Filled.Edit, null, tint = colorSecundario) },
+                        onClick = { menuAbierto = false; onEditar() }
+                    )
                     DropdownMenuItem(
                         text = { Text("Eliminar", color = colorBorrar) },
                         leadingIcon = { Icon(Icons.Filled.DeleteOutline, null, tint = colorBorrar) },
@@ -391,6 +416,7 @@ private fun FormularioNuevaDireccion(
     val telefono by viewModel.telefono.collectAsState()
     val direccion by viewModel.direccion.collectAsState()
     val referencia by viewModel.puntoReferencia.collectAsState()
+    val editando = viewModel.editandoId.collectAsState().value != null
 
     // los errores se muestran después de intentar guardar
     var validar by remember { mutableStateOf(false) }
@@ -414,7 +440,7 @@ private fun FormularioNuevaDireccion(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                stringResource(Res.string.nueva_direccion),
+                if (editando) "Editar dirección" else stringResource(Res.string.nueva_direccion),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = colorTexto
@@ -488,7 +514,7 @@ private fun FormularioNuevaDireccion(
             shape = RoundedCornerShape(26.dp),
             colors = ButtonDefaults.buttonColors(containerColor = AppColors.colorAppPrimary)
         ) {
-            Text("Guardar dirección", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(if (editando) "Guardar cambios" else "Guardar dirección", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
     }
 }

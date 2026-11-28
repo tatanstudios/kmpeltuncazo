@@ -122,8 +122,22 @@ class RegistroNuevaDireccionViewModel : ViewModel() {
     fun setPuntoReferencia(puntoReferencia: String) { _puntoReferencia.value = puntoReferencia }
     fun setTelefono(telefono: String) { _telefono.value = telefono }
 
+    /** id de la dirección que se edita; null = dirección nueva. */
+    private val _editandoId = MutableStateFlow<Int?>(null)
+    val editandoId: StateFlow<Int?> = _editandoId.asStateFlow()
+
     fun limpiar() {
         _nombre.value = ""; _direccion.value = ""; _puntoReferencia.value = ""; _telefono.value = ""
+        _editandoId.value = null
+    }
+
+    /** Llena el formulario con una dirección guardada para editarla. */
+    fun cargar(direccion: ModeloDireccionesArray) {
+        _nombre.value = direccion.nombre ?: ""
+        _telefono.value = direccion.telefono ?: ""
+        _direccion.value = direccion.direccion ?: ""
+        _puntoReferencia.value = direccion.punto_referencia ?: ""
+        _editandoId.value = direccion.id
     }
 }
 

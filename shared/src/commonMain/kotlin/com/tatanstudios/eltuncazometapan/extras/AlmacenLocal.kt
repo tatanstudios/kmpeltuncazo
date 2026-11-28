@@ -129,6 +129,18 @@ object DireccionesLocal {
         )
     }
 
+    /** Cambia los datos de una dirección (sigue elegida o no, como estaba). */
+    suspend fun actualizar(id: Int, nombre: String, telefono: String, direccion: String, referencia: String?) = guardar { actual ->
+        actual.map {
+            if (it.id == id) it.copy(
+                nombre = nombre.trim(),
+                telefono = telefono.trim(),
+                direccion = direccion.trim(),
+                punto_referencia = referencia?.trim()?.ifBlank { null },
+            ) else it
+        }
+    }
+
     suspend fun seleccionar(id: Int) = guardar { actual -> actual.map { it.copy(seleccionado = if (it.id == id) 1 else 0) } }
 
     suspend fun borrar(id: Int) = guardar { actual -> actual.filterNot { it.id == id } }
