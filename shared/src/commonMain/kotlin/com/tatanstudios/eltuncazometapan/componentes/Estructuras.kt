@@ -1,5 +1,6 @@
 package com.tatanstudios.eltuncazometapan.componentes
 
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -236,8 +237,6 @@ fun OtpTextField(codigo: String, onTextChanged: (String) -> Unit) {
 @Composable
 fun BarraToolbarColorMenuPrincipal(navController: NavController, titulo: String, backgroundColor: Color) {
 
-    var isNavigating by remember { mutableStateOf(false) }
-    val sesion = haySesion()
 
     CenterAlignedTopAppBar(
         title = {
@@ -251,34 +250,19 @@ fun BarraToolbarColorMenuPrincipal(navController: NavController, titulo: String,
         },
 
         actions = {
-            if (sesion) {
-                IconButton(
-                    onClick = {
-                        if (!isNavigating) {
-                            isNavigating = true
-
-                            navController.navigate(Routes.VistaPerfil.route) {
-                                launchSingleTop = true
-                            }
-
-                        }
+            // sin cuenta de cliente: el único acceso es a las direcciones guardadas en el teléfono
+            IconButton(
+                onClick = {
+                    navController.navigate(Routes.VistaMisDirecciones.createRoute(0)) {
+                        launchSingleTop = true
                     }
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Person,
-                        contentDescription = "Opciones",
-                        tint = Color.White
-                    )
                 }
-            } else {
-                // sin sesión: botón para ir al login
-                TextButton(onClick = { navegarALogin(navController) }) {
-                    Text(
-                        text = stringResource(Res.string.ingresar),
-                        color = Color.White,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
+            ) {
+                Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Filled.LocationOn,
+                    contentDescription = "Mis direcciones",
+                    tint = Color.White
+                )
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(

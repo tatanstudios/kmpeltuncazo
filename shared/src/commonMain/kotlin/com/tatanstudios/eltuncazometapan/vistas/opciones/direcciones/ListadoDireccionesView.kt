@@ -84,10 +84,7 @@ import com.tatanstudios.eltuncazometapan.extras.TokenManager
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloDireccionesArray
 import com.tatanstudios.eltuncazometapan.resources.*
 import com.tatanstudios.eltuncazometapan.ui.theme.AppColors
-import com.tatanstudios.eltuncazometapan.viewmodel.BorrarDireccionViewModel
-import com.tatanstudios.eltuncazometapan.viewmodel.ListadoDireccionesViewModel
 import com.tatanstudios.eltuncazometapan.viewmodel.RegistroNuevaDireccionViewModel
-import com.tatanstudios.eltuncazometapan.viewmodel.SeleccionarDireccionViewModel
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -96,6 +93,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.gestures.detectTapGestures
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import com.tatanstudios.eltuncazometapan.model.rutas.Routes
+import com.tatanstudios.eltuncazometapan.extras.DireccionesLocal
 
 private val colorFondo = Color(0xFFF6F4FA)
 private val colorTexto = Color(0xFF1F1B24)
@@ -112,78 +113,23 @@ private val colorBorrar = Color(0xFFC62828)
 fun MisDireccionesScreen(
     navController: NavHostController,
     estadoBotonAtras: Int = 0,
-    viewModel: ListadoDireccionesViewModel = viewModel { ListadoDireccionesViewModel() },
 ) {
     val ctx = LocalPlatformContext.current
+    val scope = rememberCoroutineScope()
 
+    // formulario de nueva dirección
     val registroViewModel: RegistroNuevaDireccionViewModel = viewModel { RegistroNuevaDireccionViewModel() }
-    val seleccionarViewModel: SeleccionarDireccionViewModel = viewModel { SeleccionarDireccionViewModel() }
-    val borrarViewModel: BorrarDireccionViewModel = viewModel { BorrarDireccionViewModel() }
 
-    val isLoading by viewModel.isLoading.collectAsState()
-    val resultado by viewModel.resultado.collectAsState()
-    val isLoadingRegistro by registroViewModel.isLoading.collectAsState()
-    val resultadoRegistro by registroViewModel.resultado.collectAsState()
-    val isLoadingSeleccionar by seleccionarViewModel.isLoading.collectAsState()
-    val resultadoSeleccionar by seleccionarViewModel.resultado.collectAsState()
-    val isLoadingBorrar by borrarViewModel.isLoading.collectAsState()
-    val resultadoBorrar by borrarViewModel.resultado.collectAsState()
-
-    var idusuario by remember { mutableStateOf("") }
-    var datosCargados by remember { mutableStateOf(false) }
-    var direcciones by remember { mutableStateOf(listOf<ModeloDireccionesArray>()) }
-    var recargar by remember { mutableStateOf(0) }
+    // direcciones guardadas en el teléfono (se actualizan solas al cambiar)
+    val guardadas by DireccionesLocal.lista.collectAsState(initial = null)
+    val datosCargados = guardadas != null
+    val direcciones = guardadas ?: emptyList()
 
     var mostrarFormulario by remember { mutableStateOf(false) }
     var direccionABorrar by remember { mutableStateOf<ModeloDireccionesArray?>(null) }
-    var mensajeAviso by remember { mutableStateOf<String?>(null) }
 
     val stringDireccionOk = stringResource(Res.string.direccion_registrada)
     val stringDireccionBorrada = stringResource(Res.string.direccion_borrada)
-    val stringMinimoUna = stringResource(Res.string.no_se_puede_eliminar_direccion_ultima)
-    val stringError = stringResource(Res.string.error_reintentar_de_nuevo)
-
-    // cargar (y recargar después de cada cambio)
-    LaunchedEffect(recargar) {
-        if (idusuario.isEmpty()) idusuario = TokenManager.idUsuario.first()
-        viewModel.listadoDireccionesRetrofit(idusuario)
-    }
-
-    LaunchedEffect(resultado) {
-        val r = resultado?.getContentIfNotHandled() ?: return@LaunchedEffect
-        if (r.success == 1) direcciones = r.lista
-        datosCargados = true
-    }
-
-    LaunchedEffect(resultadoRegistro) {
-        val r = resultadoRegistro?.getContentIfNotHandled() ?: return@LaunchedEffect
-        if (r.success == 1) {
-            CustomToasty(ctx, stringDireccionOk, ToastType.SUCCESS)
-            mostrarFormulario = false
-            registroViewModel.setNombre("")
-            registroViewModel.setTelefono("")
-            registroViewModel.setDireccion("")
-            registroViewModel.setPuntoReferencia("")
-            recargar++
-        } else {
-            CustomToasty(ctx, stringError, ToastType.ERROR)
-        }
-    }
-
-    LaunchedEffect(resultadoSeleccionar) {
-        val r = resultadoSeleccionar?.getContentIfNotHandled() ?: return@LaunchedEffect
-        if (r.success != 1) CustomToasty(ctx, stringError, ToastType.ERROR)
-        recargar++
-    }
-
-    LaunchedEffect(resultadoBorrar) {
-        val r = resultadoBorrar?.getContentIfNotHandled() ?: return@LaunchedEffect
-        when (r.success) {
-            1 -> { CustomToasty(ctx, stringDireccionBorrada, ToastType.SUCCESS); recargar++ }
-            2 -> mensajeAviso = stringMinimoUna
-            else -> CustomToasty(ctx, stringError, ToastType.ERROR)
-        }
-    }
 
     Scaffold(
         containerColor = colorFondo,
@@ -229,7 +175,7 @@ fun MisDireccionesScreen(
                 ) {
                     item {
                         Text(
-                            text = "Toca una dirección para usarla en tus órdenes",
+                            text = "Toca una dirección para usarla en tus pedidos",
                             style = MaterialTheme.typography.bodySmall,
                             color = colorSecundario,
                             modifier = Modifier.padding(start = 4.dp, bottom = 2.dp)
@@ -240,9 +186,7 @@ fun MisDireccionesScreen(
                             direccion = dir,
                             onElegir = {
                                 if (dir.seleccionado != 1) {
-                                    // se marca de una vez; el servidor confirma al recargar
-                                    direcciones = direcciones.map { it.copy(seleccionado = if (it.id == dir.id) 1 else 0) }
-                                    seleccionarViewModel.seleccionarDireccionRetrofit(idusuario, dir.id)
+                                    scope.launch { DireccionesLocal.seleccionar(dir.id) }
                                 }
                             },
                             onEliminar = { direccionABorrar = dir }
@@ -251,8 +195,6 @@ fun MisDireccionesScreen(
                 }
             }
 
-            if (isLoading && !datosCargados) LoadingModal(isLoading = true)
-            if (isLoadingRegistro || isLoadingBorrar || isLoadingSeleccionar) LoadingModal(isLoading = true)
 
             direccionABorrar?.let { dir ->
                 CustomModal2Botones(
@@ -261,16 +203,16 @@ fun MisDireccionesScreen(
                     onDismiss = { direccionABorrar = null },
                     onAccept = {
                         direccionABorrar = null
-                        borrarViewModel.borrarDireccionRetrofit(idusuario, dir.id)
+                        scope.launch {
+                            DireccionesLocal.borrar(dir.id)
+                            CustomToasty(ctx, stringDireccionBorrada, ToastType.SUCCESS)
+                        }
                     },
                     stringResource(Res.string.si),
                     stringResource(Res.string.no),
                 )
             }
 
-            mensajeAviso?.let {
-                CustomModal1Boton(showDialog = true, message = it, onDismiss = { mensajeAviso = null })
-            }
         }
     }
 
@@ -286,7 +228,23 @@ fun MisDireccionesScreen(
             FormularioNuevaDireccion(
                 viewModel = registroViewModel,
                 onCerrar = { mostrarFormulario = false },
-                onGuardar = { registroViewModel.registrarNuevaDireccionRetrofit(idusuario) }
+                onGuardar = {
+                    scope.launch {
+                        DireccionesLocal.agregar(
+                            nombre = registroViewModel.nombre.value,
+                            telefono = registroViewModel.telefono.value,
+                            direccion = registroViewModel.direccion.value,
+                            referencia = registroViewModel.puntoReferencia.value,
+                        )
+                        CustomToasty(ctx, stringDireccionOk, ToastType.SUCCESS)
+                        mostrarFormulario = false
+                        registroViewModel.limpiar()
+                        // si se llegó desde "Enviar orden", se regresa a ella con la dirección nueva
+                        if (estadoBotonAtras == 0 && navController.previousBackStackEntry?.destination?.route == Routes.VistaEnviarOrden.route) {
+                            navController.popBackStack()
+                        }
+                    }
+                }
             )
         }
     }
@@ -401,7 +359,7 @@ private fun SinDirecciones(onAgregar: () -> Unit) {
             textAlign = TextAlign.Center
         )
         Text(
-            "Agrega la dirección donde quieres recibir tus órdenes.",
+            "Agrega la dirección donde quieres recibir tus pedidos. Se guarda solo en este teléfono.",
             style = MaterialTheme.typography.bodyMedium,
             color = colorSecundario,
             textAlign = TextAlign.Center,

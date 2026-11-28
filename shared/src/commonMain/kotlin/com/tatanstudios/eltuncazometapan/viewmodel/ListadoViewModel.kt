@@ -4,19 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tatanstudios.eltuncazometapan.extras.Event
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloCarrito
-import com.tatanstudios.eltuncazometapan.model.modelos.ModeloDatosBasicos
-import com.tatanstudios.eltuncazometapan.model.modelos.ModeloDirecciones
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloInformacionOrdenParaEnviar
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloInformacionProducto
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloInformacionProductoEditar
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloMenuPrincipal
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloOrdenWhatsapp
-import com.tatanstudios.eltuncazometapan.model.modelos.ModeloOrdenes
-import com.tatanstudios.eltuncazometapan.model.modelos.ModeloOrdenesIndividual
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloProductos
-import com.tatanstudios.eltuncazometapan.model.modelos.ModeloProductosDeOrden
 import com.tatanstudios.eltuncazometapan.network.ApiService
-import com.tatanstudios.eltuncazometapan.network.SesionVencidaException
+import com.tatanstudios.eltuncazometapan.extras.CarritoLocal
+import com.tatanstudios.eltuncazometapan.model.modelos.ModeloDireccionesArray
+import com.tatanstudios.eltuncazometapan.model.modelos.ModeloInformacionProductoEditarArray
 import com.tatanstudios.eltuncazometapan.componentes.CustomToasty
 import com.tatanstudios.eltuncazometapan.componentes.ToastType
 
@@ -68,9 +65,6 @@ abstract class PeticionViewModel<T>(
                 _resultado.value = Event(respuesta)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: SesionVencidaException) {
-                // el aviso de "inicia sesión" lo muestra AvisoSesionTerminada
-                _fallo.value = true
             } catch (e: Exception) {
                 _fallo.value = true
                 if (resultadoError != null) {
@@ -92,8 +86,6 @@ abstract class PeticionViewModel<T>(
                 return bloque()
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: SesionVencidaException) {
-                throw e // reintentar no sirve: hay que iniciar sesión de nuevo
             } catch (_: Exception) {
                 delay(espera)
                 espera *= 2
@@ -103,119 +95,16 @@ abstract class PeticionViewModel<T>(
     }
 }
 
-// ============================ LOGIN / REGISTRO ============================
-
-class LoginViewModel : PeticionViewModel<ModeloDatosBasicos>(
-    reintentos = 0,
-    resultadoError = { ModeloDatosBasicos(success = 0) },
-) {
-    private val _usuario = MutableStateFlow("")
-    val usuario: StateFlow<String> = _usuario.asStateFlow()
-
-    private val _password = MutableStateFlow("")
-    val password: StateFlow<String> = _password.asStateFlow()
-
-    fun setUsuario(usuario: String) { _usuario.value = usuario }
-    fun setPassword(password: String) { _password.value = password }
-
-    fun verificarUsuarioPasssword() = ejecutar {
-        verificarUsuarioPassword(_usuario.value, _password.value)
-    }
-}
-
-class RegistroViewModel : PeticionViewModel<ModeloDatosBasicos>() {
-    private val _usuario = MutableStateFlow("")
-    val usuario: StateFlow<String> = _usuario.asStateFlow()
-
-    private val _password = MutableStateFlow("")
-    val password: StateFlow<String> = _password.asStateFlow()
-
-    private val _correo = MutableStateFlow("")
-    val correo: StateFlow<String> = _correo.asStateFlow()
-
-    fun setUsuario(usuario: String) { _usuario.value = usuario }
-    fun setPassword(password: String) { _password.value = password }
-    fun setCorreo(correo: String) { _correo.value = correo }
-
-    fun registroRetrofit() = ejecutar {
-        registrarme(_usuario.value, _password.value, _correo.value.trim().ifBlank { null })
-    }
-}
-
-/** Validación simple de correo, igual para registro, perfil y recuperación. */
-fun esCorreoValido(correo: String): Boolean =
-    Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$").matches(correo.trim())
-
-/**
- * Recuperar contraseña en 3 pasos (una sola petición a la vez):
- *  1 = escribir el correo, 2 = escribir el código, 3 = escribir la nueva contraseña.
- * La pantalla interpreta [resultado] según el paso en que se hizo la petición.
- */
-class RecuperarPasswordViewModel : PeticionViewModel<ModeloDatosBasicos>(reintentos = 0) {
-    private val _paso = MutableStateFlow(1)
-    val paso: StateFlow<Int> = _paso.asStateFlow()
-
-    private val _correo = MutableStateFlow("")
-    val correo: StateFlow<String> = _correo.asStateFlow()
-
-    private val _codigo = MutableStateFlow("")
-    val codigo: StateFlow<String> = _codigo.asStateFlow()
-
-    private val _password = MutableStateFlow("")
-    val password: StateFlow<String> = _password.asStateFlow()
-
-    fun setCorreo(correo: String) { _correo.value = correo }
-    fun setCodigo(codigo: String) { _codigo.value = codigo.filter { it.isDigit() }.take(6) }
-    fun setPassword(password: String) { _password.value = password }
-    fun irAPaso(paso: Int) { _paso.value = paso }
-
-    fun enviarCodigo() = ejecutar { enviarCodigoRecuperacion(_correo.value.trim()) }
-    fun verificarCodigo() = ejecutar { verificarCodigoRecuperacion(_correo.value.trim(), _codigo.value) }
-    fun cambiarPassword() = ejecutar {
-        cambiarPasswordRecuperacion(_correo.value.trim(), _codigo.value, _password.value)
-    }
-}
-
-class VerCorreoViewModel : PeticionViewModel<ModeloDatosBasicos>() {
-    fun verCorreoRetrofit() = ejecutar { verCorreo() }
-}
-
-class ActualizarCorreoViewModel : PeticionViewModel<ModeloDatosBasicos>(reintentos = 0) {
-    private val _correo = MutableStateFlow("")
-    val correo: StateFlow<String> = _correo.asStateFlow()
-
-    fun setCorreo(correo: String) { _correo.value = correo }
-
-    fun actualizarCorreoRetrofit() = ejecutar { actualizarCorreo(_correo.value.trim()) }
-}
-
-// ============================ MENU / PERFIL ============================
+// ============================ MENÚ ============================
 
 class ListadoMenuPrincipal : PeticionViewModel<ModeloMenuPrincipal>() {
-    fun listadoMenuPrincipalRetrofit(id: String) = ejecutar { listadoMenuPrincipal(id) }
+    fun listadoMenuPrincipalRetrofit() = ejecutar { listadoMenuPrincipal() }
 }
 
-class ActualizarPasswordViewModel : PeticionViewModel<ModeloDatosBasicos>() {
-    private val _password = MutableStateFlow("")
-    val passowrd: StateFlow<String> = _password.asStateFlow()
+// ============================ DIRECCIONES (en el teléfono) ============================
 
-    fun setPassword(password: String) { _password.value = password }
-
-    fun actualizarContrasenaRetrofit(idusuario: String) = ejecutar {
-        actualizarPassword(idusuario, _password.value)
-    }
-}
-
-// ============================ DIRECCIONES ============================
-
-class ListadoDireccionesViewModel : PeticionViewModel<ModeloDirecciones>() {
-    fun listadoDireccionesRetrofit(idusuario: String) = ejecutar { listadoDirecciones(idusuario) }
-}
-
-class RegistroNuevaDireccionViewModel : PeticionViewModel<ModeloDatosBasicos>(
-    reintentos = 0,
-    resultadoError = { ModeloDatosBasicos(success = 0) },
-) {
+/** Campos del formulario de nueva dirección (la dirección se guarda en el teléfono). */
+class RegistroNuevaDireccionViewModel : ViewModel() {
     private val _nombre = MutableStateFlow("")
     val nombre: StateFlow<String> = _nombre.asStateFlow()
 
@@ -233,26 +122,8 @@ class RegistroNuevaDireccionViewModel : PeticionViewModel<ModeloDatosBasicos>(
     fun setPuntoReferencia(puntoReferencia: String) { _puntoReferencia.value = puntoReferencia }
     fun setTelefono(telefono: String) { _telefono.value = telefono }
 
-    fun registrarNuevaDireccionRetrofit(idusuario: String) = ejecutar {
-        registrarNuevaDireccion(
-            idusuario,
-            _nombre.value,
-            _direccion.value,
-            _puntoReferencia.value,
-            _telefono.value,
-        )
-    }
-}
-
-class SeleccionarDireccionViewModel : PeticionViewModel<ModeloDatosBasicos>() {
-    fun seleccionarDireccionRetrofit(idusuario: String, dirid: Int) = ejecutar {
-        seleccionarDireccion(idusuario, dirid)
-    }
-}
-
-class BorrarDireccionViewModel : PeticionViewModel<ModeloDatosBasicos>() {
-    fun borrarDireccionRetrofit(idusuario: String, dirid: Int) = ejecutar {
-        borrarDireccion(idusuario, dirid)
+    fun limpiar() {
+        _nombre.value = ""; _direccion.value = ""; _puntoReferencia.value = ""; _telefono.value = ""
     }
 }
 
@@ -266,78 +137,59 @@ class InformacionProductoViewModel : PeticionViewModel<ModeloInformacionProducto
     fun informacionProductoRetrofit(idproducto: Int) = ejecutar { informacionProducto(idproducto) }
 }
 
-class EnviarProductoAlCarritoViewModel : PeticionViewModel<ModeloDatosBasicos>() {
-    fun enviarProductoCarritoRetrofit(clienteid: String, productoid: Int, cantidad: Int, notaproducto: String?, opciones: String) =
-        ejecutar { enviarProductosAlCarrito(clienteid, productoid, cantidad, notaproducto, opciones) }
-}
+// ============================ CARRITO (en el teléfono) ============================
 
-// ============================ CARRITO ============================
-
+/** Precios actuales del carrito local, calculados por el servidor (con envío). */
 class ListadoCarritoComprasViewModel : PeticionViewModel<ModeloCarrito>() {
-    fun listadoCarritoComprasRetrofit(idcliente: String) = ejecutar { listadoCarritoCompras(idcliente) }
+    fun listadoCarritoComprasRetrofit() = ejecutar { verCarrito(CarritoLocal.comoJson()) }
 }
 
-class BorrarCarritoComprasViewModel : PeticionViewModel<ModeloDatosBasicos>() {
-    fun eliminarCarritoComprasRetrofit(idcliente: String) = ejecutar { borrarCarritoCompras(idcliente) }
-}
+/**
+ * Para editar una fila del carrito: datos actuales del producto (público) + lo que el cliente
+ * había elegido (guardado en el teléfono), con la misma forma que usaba la pantalla.
+ */
+class InformacionProductoEditadoViewModel : PeticionViewModel<ModeloInformacionProductoEditar>(
+    resultadoError = { ModeloInformacionProductoEditar(success = 0) },
+) {
+    fun informacionProductoEditarRetrofit(idfilacarrito: Int) = ejecutar {
+        val fila = CarritoLocal.fila(idfilacarrito) ?: return@ejecutar ModeloInformacionProductoEditar(success = 2)
+        val info = informacionProducto(fila.producto)
+        val p = info.informacionProducto.firstOrNull()
+        if (info.success != 1 || p == null) return@ejecutar ModeloInformacionProductoEditar(success = 3)
 
-class BorrarFilaCarritoViewModel : PeticionViewModel<ModeloDatosBasicos>() {
-    fun eliminarFilaCarritoRetrofit(idcliente: String, idcarritofila: Int) = ejecutar {
-        eliminarFilaCarrito(idcliente, idcarritofila)
+        ModeloInformacionProductoEditar(
+            success = 1,
+            producto = ModeloInformacionProductoEditarArray(
+                productoID = p.id,
+                nombre = p.nombre,
+                descripcion = p.descripcion,
+                cantidad = fila.cantidad,
+                notaProducto = fila.nota,
+                imagen = p.imagen,
+                precio = p.precio,
+                utilizaNota = p.utilizaNota,
+                nota = p.nota,
+                utilizaImagen = p.utilizaImagen,
+            ),
+            modificadores = info.modificadores,
+            seleccion = fila.seleccion(),
+        )
     }
-}
-
-class InformacionProductoEditadoViewModel : PeticionViewModel<ModeloInformacionProductoEditar>() {
-    fun informacionProductoEditarRetrofit(idcliente: String, idfilacarrito: Int) = ejecutar {
-        informacionProductoParaEditar(idcliente, idfilacarrito)
-    }
-}
-
-class ActualizarProductoEditadoViewModel : PeticionViewModel<ModeloDatosBasicos>() {
-    fun actualizarProductoEditadoRetrofit(idcliente: String, cantidad: Int, idcarritofila: Int, nota: String?, opciones: String) =
-        ejecutar { actualizarProductoEditado(idcliente, cantidad, idcarritofila, nota, opciones) }
 }
 
 class InformacionOrdenParaEnviarViewModel : PeticionViewModel<ModeloInformacionOrdenParaEnviar>() {
-    fun informacionOrdenParaEnviarRetrofit(idcliente: String) = ejecutar {
-        informacionOrdenParaEnviar(idcliente)
+    fun informacionOrdenParaEnviarRetrofit() = ejecutar { verOrden(CarritoLocal.comoJson()) }
+}
+
+class EnviarOrdenWhatsappViewModel : PeticionViewModel<ModeloOrdenWhatsapp>(reintentos = 1) {
+    fun enviarOrdenWhatsappRetrofit(direccion: ModeloDireccionesArray, nota: String?) = ejecutar {
+        enviarOrdenWhatsapp(
+            carritoJson = CarritoLocal.comoJson(),
+            nombre = direccion.nombre ?: "",
+            telefono = direccion.telefono ?: "",
+            direccion = direccion.direccion ?: "",
+            referencia = direccion.punto_referencia,
+            nota = nota?.ifBlank { null },
+        )
     }
-}
-
-class EnviarOrdenFinalViewModel : PeticionViewModel<ModeloDatosBasicos>() {
-    fun enviarOrdenRetrofit(idcliente: String, nota: String?, version: String?) = ejecutar {
-        enviarOrdenFinal(idcliente, nota, version)
-    }
-}
-
-class EnviarOrdenWhatsappViewModel : PeticionViewModel<ModeloOrdenWhatsapp>() {
-    fun enviarOrdenWhatsappRetrofit(idcliente: String, nota: String?) = ejecutar {
-        enviarOrdenWhatsapp(idcliente, nota)
-    }
-}
-
-// ============================ ORDENES ============================
-
-class InformacionDeUnaOrdenViewModel : PeticionViewModel<ModeloOrdenesIndividual>() {
-    fun informacionOrdenIndividualRetrofit(ordenid: Int) = ejecutar { informacionOrdenIndividual(ordenid) }
-}
-
-class CancelarOrdenViewModel : PeticionViewModel<ModeloDatosBasicos>() {
-    fun cancelarOrdenRetrofit(ordenid: Int) = ejecutar { cancelarOrden(ordenid) }
-}
-
-class ListadoOrdenesViewModel : PeticionViewModel<ModeloOrdenes>() {
-    fun listadoOrdenesRetrofit(idcliente: String) = ejecutar { listadoOrdenes(idcliente) }
-}
-
-class OcultarOrdenViewModel : PeticionViewModel<ModeloDatosBasicos>() {
-    fun ocultarOrdenRetrofit(ordenid: Int) = ejecutar { completarOrden(ordenid) }
-}
-
-class CompletarOrdenViewModel : PeticionViewModel<ModeloDatosBasicos>() {
-    fun completarOrdenRetrofit(ordenid: Int) = ejecutar { completarOrden(ordenid) }
-}
-
-class ListadoProductosDeUnaOrdenViewModel : PeticionViewModel<ModeloProductosDeOrden>() {
-    fun listadoProductosDeUnaOrdenRetrofit(idorden: Int) = ejecutar { listadoProductosOrden(idorden) }
 }

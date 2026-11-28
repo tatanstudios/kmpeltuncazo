@@ -80,37 +80,31 @@ import com.tatanstudios.eltuncazometapan.componentes.BarraToolbarColorCarritoCom
 import com.tatanstudios.eltuncazometapan.componentes.CustomModal2Botones
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloCarritoTemporal
 import com.tatanstudios.eltuncazometapan.model.rutas.Routes
-import com.tatanstudios.eltuncazometapan.viewmodel.BorrarCarritoComprasViewModel
-import com.tatanstudios.eltuncazometapan.viewmodel.BorrarFilaCarritoViewModel
 import com.tatanstudios.eltuncazometapan.viewmodel.ListadoCarritoComprasViewModel
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.tatanstudios.eltuncazometapan.extras.CarritoLocal
 
 @Composable
 fun CarritoComprasScreen(
     navController: NavHostController,
     viewModel: ListadoCarritoComprasViewModel = viewModel { ListadoCarritoComprasViewModel() },
-    viewModelBorrarCarrito: BorrarCarritoComprasViewModel = viewModel { BorrarCarritoComprasViewModel() },
-    viewModelBorrarFila: BorrarFilaCarritoViewModel = viewModel { BorrarFilaCarritoViewModel() }
 ) {
     val ctx = LocalPlatformContext.current
     val isLoading by viewModel.isLoading.collectAsState()
     val resultado by viewModel.resultado.collectAsState()
 
-    val isLoadingBorrar by viewModelBorrarCarrito.isLoading.collectAsState()
-    val resultadoBorrar by viewModelBorrarCarrito.resultado.collectAsState()
-
-    val isLoadingFilaBorrar by viewModelBorrarFila.isLoading.collectAsState()
-    val resultadoFilaBorrar by viewModelBorrarFila.resultado.collectAsState()
 
     val keyboardController = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
 
-    var idusuario by remember { mutableStateOf("") }
     var datosCargados by remember { mutableStateOf(false) }
     var hayProductoNoDisponible by remember { mutableStateOf(false) }
-    var hayDireccionRegistrada by remember { mutableStateOf(true) }
 
     var subtotal: String by remember { mutableStateOf("") }
+    var envio: String by remember { mutableStateOf("") }
+    var total: String by remember { mutableStateOf("") }
+    var envioTexto by remember { mutableStateOf<String?>(null) }
     var modeloListaCarritoArray by remember {
         mutableStateOf(listOf<ModeloCarritoTemporal>())
     }
@@ -118,15 +112,20 @@ fun CarritoComprasScreen(
     var showModal2BotonParaBorrarCarrito by remember { mutableStateOf(false) }
     var recargarListado by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        idusuario = TokenManager.idUsuario.first()
-        viewModel.listadoCarritoComprasRetrofit(idusuario)
+    val stringCarritoBorrado = stringResource(Res.string.carrito_borrado)
+    val stringProductoEliminado = stringResource(Res.string.producto_eliminado)
+
+    // el carrito está en el teléfono; el servidor devuelve los precios actuales y el envío.
+    // Se recarga al volver (por ejemplo, después de editar un producto).
+    LifecycleResumeEffect(Unit) {
+        viewModel.listadoCarritoComprasRetrofit()
+        onPauseOrDispose { }
     }
 
     LaunchedEffect(recargarListado) {
-        if (recargarListado && idusuario.isNotEmpty()) {
+        if (recargarListado) {
             recargarListado = false
-            viewModel.listadoCarritoComprasRetrofit(idusuario)
+            viewModel.listadoCarritoComprasRetrofit()
         }
     }
 
@@ -155,20 +154,14 @@ fun CarritoComprasScreen(
                 val carritoVacio = false
                 BarraSubtotal(
                     subtotal = subtotal,
+                    envio = envio,
+                    total = total,
+                    envioTexto = envioTexto,
                     cantidadProductos = modeloListaCarritoArray.sumOf { it.cantidad },
-                    sinDireccion = !hayDireccionRegistrada,
                     hayNoDisponible = hayProductoNoDisponible,
                     onClick = {
                         when {
                             carritoVacio -> { /* no hace nada */ }
-                            !hayDireccionRegistrada -> {
-                                // Redirigir a agregar dirección
-                                navController.navigate(
-                                    Routes.VistaMisDirecciones.createRoute(0)
-                                ) {
-                                    launchSingleTop = true
-                                }
-                            }
                             !hayProductoNoDisponible -> {
                                 navController.navigate(Routes.VistaEnviarOrden.route) {
                                     popUpTo(Routes.VistaEnviarOrden.route) { inclusive = true }
@@ -239,7 +232,16 @@ fun CarritoComprasScreen(
                                 },
                                 onSwipeAction = { item ->
                                     scope.launch {
-                                        viewModelBorrarFila.eliminarFilaCarritoRetrofit(idusuario, item.carritoid)
+                                        CarritoLocal.quitar(item.carritoid)
+                                        if (CarritoLocal.lista().isEmpty()) {
+                                            CustomToasty(ctx, stringCarritoBorrado, ToastType.SUCCESS)
+                                            navController.popBackStack()
+                                        } else {
+                                            // se quita de una vez y se recalculan los montos
+                                            modeloListaCarritoArray = modeloListaCarritoArray.filterNot { it.carritoid == item.carritoid }
+                                            CustomToasty(ctx, stringProductoEliminado, ToastType.SUCCESS)
+                                            recargarListado = true
+                                        }
                                     }
                                 }
                             )
@@ -249,8 +251,6 @@ fun CarritoComprasScreen(
             }
 
             if (isLoading) LoadingModal(true)
-            if (isLoadingBorrar) LoadingModal(true)
-            if (isLoadingFilaBorrar) LoadingModal(true)
 
             if (showModal2BotonParaBorrarCarrito) {
                 CustomModal2Botones(
@@ -260,7 +260,9 @@ fun CarritoComprasScreen(
                     onAccept = {
                         showModal2BotonParaBorrarCarrito = false
                         scope.launch {
-                            viewModelBorrarCarrito.eliminarCarritoComprasRetrofit(idusuario)
+                            CarritoLocal.vaciar()
+                            CustomToasty(ctx, stringCarritoBorrado, ToastType.SUCCESS)
+                            navController.popBackStack()
                         }
                     },
                     stringResource(Res.string.si),
@@ -276,8 +278,10 @@ fun CarritoComprasScreen(
             1 -> {
                 modeloListaCarritoArray = result.listadoCarritoTemporal
                 hayProductoNoDisponible = (result.estadoProductoGlobal == 1)
-                hayDireccionRegistrada = (result.hayDireccionRegistrada == 1)
                 subtotal = result.subTotal ?: ""
+                envio = result.envio ?: "0.00"
+                total = result.total ?: subtotal
+                envioTexto = result.envioTexto
                 datosCargados = true
             }
             2 -> {
@@ -290,37 +294,4 @@ fun CarritoComprasScreen(
             }
         }
     }
-
-    // ── Resultado borrar carrito completo ──────────────────────────────────
-    resultadoBorrar?.getContentIfNotHandled()?.let { result ->
-        when (result.success) {
-            1, 2 -> {
-                CustomToasty(ctx, stringResource(Res.string.carrito_borrado), ToastType.SUCCESS)
-                navController.popBackStack()
-            }
-            else -> {
-                CustomToasty(ctx, stringResource(Res.string.error_reintentar_de_nuevo), ToastType.ERROR)
-            }
-        }
-    }
-
-    // ── Resultado borrar fila ──────────────────────────────────────────────
-    resultadoFilaBorrar?.getContentIfNotHandled()?.let { result ->
-        when (result.success) {
-            1 -> {
-                datosCargados = false
-                CustomToasty(ctx, stringResource(Res.string.carrito_borrado), ToastType.SUCCESS)
-                navController.popBackStack()
-            }
-            2, 3 -> {
-                datosCargados = false
-                CustomToasty(ctx, stringResource(Res.string.producto_eliminado), ToastType.SUCCESS)
-                recargarListado = true
-            }
-            else -> {
-                CustomToasty(ctx, stringResource(Res.string.error_reintentar_de_nuevo), ToastType.ERROR)
-            }
-        }
-    }
 }
-

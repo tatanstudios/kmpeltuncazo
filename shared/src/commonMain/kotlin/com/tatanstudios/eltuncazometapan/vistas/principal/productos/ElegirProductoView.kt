@@ -64,10 +64,8 @@ import coil3.request.crossfade
 import com.tatanstudios.eltuncazometapan.network.ApiConfig
 import com.tatanstudios.eltuncazometapan.componentes.CustomModal1BotonTitulo
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloInformacionProductoArray
-import com.tatanstudios.eltuncazometapan.viewmodel.EnviarProductoAlCarritoViewModel
 import com.tatanstudios.eltuncazometapan.viewmodel.InformacionProductoViewModel
 import com.tatanstudios.eltuncazometapan.extras.formatoDosDecimales
-import com.tatanstudios.eltuncazometapan.componentes.ModalIniciarSesion
 import com.tatanstudios.eltuncazometapan.componentes.SeccionModificadores
 import com.tatanstudios.eltuncazometapan.componentes.precioExtraModificadores
 import com.tatanstudios.eltuncazometapan.componentes.primerErrorModificadores
@@ -81,21 +79,21 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.gestures.detectTapGestures
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import com.tatanstudios.eltuncazometapan.extras.CarritoLocal
 
 @Composable
 fun ElegirProductoScreen(
     navController: NavHostController,
     idProducto: Int,
     viewModel: InformacionProductoViewModel = viewModel { InformacionProductoViewModel() },
-    viewModelEnviar: EnviarProductoAlCarritoViewModel = viewModel { EnviarProductoAlCarritoViewModel() },
 ) {
     val ctx = LocalPlatformContext.current
-    val tokenManager = remember { TokenManager }
+    val scope = rememberCoroutineScope()
     val isLoading by viewModel.isLoading.collectAsState()
     val resultado by viewModel.resultado.collectAsState()
 
-    val isLoadingEnviar by viewModelEnviar.isLoading.collectAsState()
-    val resultadoEnviar by viewModelEnviar.resultado.collectAsState()
 
     // MODAL 1 BOTON
     var showModal1Boton by remember { mutableStateOf(false) }
@@ -114,9 +112,7 @@ fun ElegirProductoScreen(
     var notaInput by rememberSaveable { mutableStateOf("") }
     var errorNotaObligatoria by remember { mutableStateOf(false) }
 
-    // se observa la sesión: si el cliente inicia sesión desde el aviso y regresa aquí, ya puede agregar
-    val idusuario by tokenManager.idUsuario.collectAsState(initial = "")
-    var showModalIniciarSesion by remember { mutableStateOf(false) }
+    val stringAgregado = stringResource(Res.string.agregado_al_carrito)
 
     // MODIFICADORES (opciones del producto)
     var grupos by remember { mutableStateOf(listOf<ModeloModificadorGrupo>()) }
@@ -378,17 +374,17 @@ fun ElegirProductoScreen(
                                     return@Button
                                 }
 
-                                // sin sesión se pide iniciar sesión; la cantidad y la nota se conservan
-                                if (idusuario.isEmpty()) {
-                                    showModalIniciarSesion = true
-                                    return@Button
-                                }
-
+                                // el carrito se guarda en el teléfono; el servidor revisa precios y
+                                // opciones al abrir el carrito y al enviar el pedido
+                                focusManager.clearFocus()
                                 val cantidadElegida = cantidad
                                 val notaElegida = notaInput.trim()
-
-                                viewModelEnviar.enviarProductoCarritoRetrofit(idusuario, idProducto,
-                                    cantidadElegida, notaElegida, seleccionParaEnviar(seleccion))
+                                val opcionesElegidas = seleccionParaEnviar(seleccion)
+                                scope.launch {
+                                    CarritoLocal.agregar(idProducto, cantidadElegida, notaElegida, opcionesElegidas)
+                                    CustomToasty(ctx, stringAgregado, ToastType.SUCCESS)
+                                    navController.popBackStack()
+                                }
 
                             },
                             modifier = Modifier
@@ -413,21 +409,12 @@ fun ElegirProductoScreen(
             }
 
             if (isLoading) LoadingModal(isLoading = true)
-            if (isLoadingEnviar) LoadingModal(isLoading = true)
 
 
             if(showModal1Boton){
                 CustomModal1BotonTitulo(showModal1Boton, modalTituloString, modalMensajeString, onDismiss = {showModal1Boton = false})
             }
 
-            if (showModalIniciarSesion) {
-                ModalIniciarSesion(
-                    showDialog = true,
-                    mensaje = stringResource(Res.string.inicia_sesion_para_agregar),
-                    navController = navController,
-                    onDismiss = { showModalIniciarSesion = false }
-                )
-            }
 
             if(showModalNotaRequerida){
                 CustomModal1BotonTitulo(showModalNotaRequerida, "Nota Requerida", notaStringQueEsRequerido, onDismiss = {showModalNotaRequerida = false})
@@ -435,28 +422,6 @@ fun ElegirProductoScreen(
         }
     }
 
-    resultadoEnviar?.getContentIfNotHandled()?.let { result ->
-        if(result.success == 1){
-            CustomToasty(
-                ctx,
-                stringResource(Res.string.agregado_al_carrito),
-                ToastType.SUCCESS
-            )
-            navController.popBackStack()
-        }else if(result.success == 2){
-            // el servidor rechazó las opciones (cambiaron mientras elegía)
-            modalTituloString = result.titulo ?: "Opciones"
-            modalMensajeString = result.mensaje ?: ""
-            showModal1Boton = true
-            viewModel.informacionProductoRetrofit(idProducto)
-        }else{
-            CustomToasty(
-                ctx,
-                stringResource(Res.string.error_reintentar_de_nuevo),
-                ToastType.ERROR
-            )
-        }
-    }
 }
 
 /** ===== Utilidades ===== **/

@@ -15,14 +15,15 @@ class ApiServiceIntegrationTest {
     private val api = ApiService()
 
     @Test
-    fun loginConUsuarioInexistenteDevuelveCodigo4() = runBlocking {
-        val r = api.verificarUsuarioPassword("usuario_inexistente_kmp_test", "x")
-        assertEquals(4, r.success)
+    fun carritoVacioDevuelveCodigo2() = runBlocking {
+        // pedido por WhatsApp sin cuenta (requiere el servidor actualizado)
+        val r = api.verCarrito("[]")
+        assertEquals(2, r.success)
     }
 
     @Test
     fun menuPrincipalTraeCategorias() = runBlocking {
-        val r = api.listadoMenuPrincipal("1")
+        val r = api.listadoMenuPrincipal()
         assertEquals(1, r.success)
         assertTrue(r.arrayCategorias.isNotEmpty())
         assertTrue(r.arrayCategorias.all { !it.nombre.isNullOrBlank() })

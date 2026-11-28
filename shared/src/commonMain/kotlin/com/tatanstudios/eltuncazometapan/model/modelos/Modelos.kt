@@ -317,6 +317,10 @@ data class ModeloCarrito(
     @SerialName("estadoProductoGlobal") val estadoProductoGlobal: Int = 0,
     @SerialName("producto") val listadoCarritoTemporal: List<ModeloCarritoTemporal> = emptyList(),
     @SerialName("hayDireccionRegistrada") val hayDireccionRegistrada: Int = 0,
+    // costo de envío (pedido por WhatsApp sin cuenta)
+    @SerialName("envio") val envio: String? = null,
+    @SerialName("total") val total: String? = null,
+    @SerialName("envio_texto") val envioTexto: String? = null,
 )
 
 @Serializable
@@ -390,6 +394,10 @@ data class ModeloInformacionOrdenParaEnviar(
     // 1 = solo orden normal, 2 = solo WhatsApp, 3 = ambas (1 por defecto si la API es anterior)
     @SerialName("modo_pedido") val modoPedido: Int = 1,
     @SerialName("whatsapp") val whatsapp: String? = null,
+    // costo de envío (pedido por WhatsApp sin cuenta)
+    @SerialName("subtotal") val subtotal: String? = null,
+    @SerialName("envio") val envio: String? = null,
+    @SerialName("envio_texto") val envioTexto: String? = null,
 )
 
 /** Respuesta de "enviar por WhatsApp": enlace wa.me con el pedido ya escrito. */

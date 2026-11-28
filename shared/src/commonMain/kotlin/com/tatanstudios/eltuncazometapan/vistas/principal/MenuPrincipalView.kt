@@ -110,11 +110,7 @@ fun MenuPrincipalScreen(
 
     fun cargar() {
         errorCarga = false
-        scope.launch {
-            // la API exige "id" aunque no lo usa; sin sesión se envía 0
-            val id = TokenManager.idUsuario.first().ifEmpty { "0" }
-            viewModel.listadoMenuPrincipalRetrofit(id)
-        }
+        viewModel.listadoMenuPrincipalRetrofit()
     }
 
     // se recarga al volver al menú: así el estado del local y el contador del carrito están al día
@@ -134,9 +130,6 @@ fun MenuPrincipalScreen(
                     abierto = result.abierto == 1
                     estadoTexto = result.estadoTexto
                     estadoDetalle = result.estadoDetalle
-                    EstadoCarrito.cantidad.value = result.cantidadCarrito
-                    EstadoCarrito.modoPedido.value = result.modoPedido
-                    EstadoCarrito.menuCargado.value = true
                     menuCargado = true
                 }
                 else -> {

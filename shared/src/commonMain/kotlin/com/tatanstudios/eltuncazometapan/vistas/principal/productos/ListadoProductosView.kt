@@ -67,8 +67,6 @@ import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.saveable.rememberSaveable
-import com.tatanstudios.eltuncazometapan.componentes.ModalIniciarSesion
-import com.tatanstudios.eltuncazometapan.componentes.haySesion
 
 @Composable
 fun ListadoProductosScreen(navController: NavHostController,
@@ -97,8 +95,6 @@ fun ListadoProductosScreen(navController: NavHostController,
 
     // texto del buscador (se conserva al volver de ver un producto)
     var busqueda by rememberSaveable { mutableStateOf("") }
-    val sesion = haySesion()
-    var mostrarAvisoSesion by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         // ocultar teclado al entrar (solo una vez, para no cerrarlo mientras se escribe en el buscador)
@@ -116,13 +112,8 @@ fun ListadoProductosScreen(navController: NavHostController,
                 stringResource(Res.string.productos),
                 AppColors.colorAppPrimary,
                 acciones = {
-                    // carrito: con sesión se abre, sin sesión se ofrece iniciar sesión
                     IconButton(onClick = {
-                        if (sesion) {
-                            navController.navigate(Routes.VistaCarrito.route) { launchSingleTop = true }
-                        } else {
-                            mostrarAvisoSesion = true
-                        }
+                        navController.navigate(Routes.VistaCarrito.route) { launchSingleTop = true }
                     }) {
                         Icon(
                             imageVector = Icons.Default.ShoppingCart,
@@ -187,15 +178,6 @@ fun ListadoProductosScreen(navController: NavHostController,
                 }
             }
             }
-        }
-
-        if (mostrarAvisoSesion) {
-            ModalIniciarSesion(
-                showDialog = true,
-                mensaje = stringResource(Res.string.inicia_sesion_para_carrito),
-                navController = navController,
-                onDismiss = { mostrarAvisoSesion = false }
-            )
         }
 
         if (isLoading) LoadingModal(isLoading = true)

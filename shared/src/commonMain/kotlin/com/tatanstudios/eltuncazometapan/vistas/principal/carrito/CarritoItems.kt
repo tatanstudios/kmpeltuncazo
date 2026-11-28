@@ -269,12 +269,14 @@ private fun CantidadBadge(cantidad: Int) {
 @Composable
 internal fun BarraSubtotal(
     subtotal: String,
+    envio: String,
+    total: String,
+    envioTexto: String?,
     cantidadProductos: Int,
-    sinDireccion: Boolean,
     hayNoDisponible: Boolean,
     onClick: () -> Unit
 ) {
-    val pedirDireccion = sinDireccion && !hayNoDisponible
+    val cobraEnvio = (envio.toDoubleOrNull() ?: 0.0) > 0.0
 
     Surface(
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
@@ -287,41 +289,44 @@ internal fun BarraSubtotal(
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
+            FilaMonto(stringResource(Res.string.carrito_productos_cantidad, cantidadProductos) + " · " + stringResource(Res.string.subtotal), "$$subtotal")
+            FilaMonto("Envío", if (cobraEnvio) "$$envio" else "Gratis", colorValor = if (cobraEnvio) colorTexto else AppColors.colorVerde)
+
+            // "Envío gratis en pedidos mayores a $6.00" (solo mientras se cobra envío)
+            if (cobraEnvio && !envioTexto.isNullOrBlank()) {
+                Text(
+                    text = envioTexto,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorNaranja,
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
+                )
+            }
+
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(Res.string.carrito_productos_cantidad, cantidadProductos),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.Gray,
+                    text = stringResource(Res.string.total),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colorTexto,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = stringResource(Res.string.subtotal),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.Gray
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "$$subtotal",
+                    text = "$$total",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = colorTexto
                 )
             }
 
-            // avisos que impiden continuar
-            val aviso = when {
-                hayNoDisponible -> stringResource(Res.string.carrito_quitar_no_disponibles)
-                sinDireccion -> stringResource(Res.string.agregar_direccion_para_continuar)
-                else -> null
-            }
-            if (aviso != null) {
+            // aviso que impide continuar
+            if (hayNoDisponible) {
                 Text(
-                    text = aviso,
+                    text = stringResource(Res.string.carrito_quitar_no_disponibles),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (hayNoDisponible) colorRojo else colorNaranja,
+                    color = colorRojo,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 )
@@ -335,28 +340,41 @@ internal fun BarraSubtotal(
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(26.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (pedirDireccion) colorNaranja else AppColors.colorAppPrimary,
+                    containerColor = AppColors.colorAppPrimary,
                     contentColor = Color.White,
                     disabledContainerColor = Color(0xFFBDBDBD),
                     disabledContentColor = Color.White
                 )
             ) {
-                if (pedirDireccion) {
-                    Icon(Icons.Filled.AddLocation, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                }
                 Text(
-                    text = stringResource(
-                        if (pedirDireccion) Res.string.carrito_agregar_direccion else Res.string.carrito_continuar
-                    ),
+                    text = stringResource(Res.string.carrito_continuar),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                if (!pedirDireccion) {
-                    Spacer(Modifier.width(8.dp))
-                    Icon(Icons.AutoMirrored.Default.ArrowForward, contentDescription = null)
-                }
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.AutoMirrored.Default.ArrowForward, contentDescription = null)
             }
         }
+    }
+}
+
+@Composable
+private fun FilaMonto(etiqueta: String, valor: String, colorValor: Color = colorTexto) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = etiqueta,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.Gray,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = valor,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = colorValor
+        )
     }
 }

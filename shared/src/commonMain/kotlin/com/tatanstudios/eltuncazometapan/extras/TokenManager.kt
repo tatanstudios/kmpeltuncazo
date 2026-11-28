@@ -14,7 +14,7 @@ internal const val DATASTORE_FILE_NAME = "user_prefs.preferences_pb"
 /** Ruta absoluta del archivo de preferencias; cada plataforma decide dónde guardarlo. */
 internal expect fun dataStoreFilePath(): String
 
-private val dataStore: DataStore<Preferences> by lazy {
+internal val dataStore: DataStore<Preferences> by lazy {
     PreferenceDataStoreFactory.createWithPath(produceFile = { dataStoreFilePath().toPath() })
 }
 

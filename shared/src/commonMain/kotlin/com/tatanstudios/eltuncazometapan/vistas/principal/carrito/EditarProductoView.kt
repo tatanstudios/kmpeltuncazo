@@ -63,7 +63,6 @@ import coil3.request.crossfade
 import com.tatanstudios.eltuncazometapan.network.ApiConfig
 import com.tatanstudios.eltuncazometapan.componentes.CustomModal1BotonTitulo
 import com.tatanstudios.eltuncazometapan.model.modelos.ModeloInformacionProductoEditarArray
-import com.tatanstudios.eltuncazometapan.viewmodel.ActualizarProductoEditadoViewModel
 
 import com.tatanstudios.eltuncazometapan.viewmodel.InformacionProductoEditadoViewModel
 import com.tatanstudios.eltuncazometapan.extras.formatoDosDecimales
@@ -80,28 +79,26 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.gestures.detectTapGestures
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import com.tatanstudios.eltuncazometapan.extras.CarritoLocal
 
 @Composable
 fun EditarProductoScreen(
     navController: NavHostController,
     idFilaCarrito: Int,
     viewModel: InformacionProductoEditadoViewModel = viewModel { InformacionProductoEditadoViewModel() },
-    viewModelGuardar: ActualizarProductoEditadoViewModel = viewModel { ActualizarProductoEditadoViewModel() },
 ) {
     val ctx = LocalPlatformContext.current
-    val tokenManager = remember { TokenManager }
+    val scope = rememberCoroutineScope()
 
     // Carga de info del producto a editar
     val isLoading by viewModel.isLoading.collectAsState()
     val resultado by viewModel.resultado.collectAsState()
 
-    // Guardar cambios
-    val isLoadingGuardar by viewModelGuardar.isLoading.collectAsState()
-    val resultadoGuardar by viewModelGuardar.resultado.collectAsState()
 
     // Estado de datos
     var producto by remember { mutableStateOf<ModeloInformacionProductoEditarArray?>(null) }
-    var idusuario by remember { mutableStateOf("") }
 
     // Estado UI (inicializados al recibir el producto)
     var cantidad by remember { mutableStateOf(1) }
@@ -124,8 +121,7 @@ fun EditarProductoScreen(
 
     // cargar datos
     LaunchedEffect(idFilaCarrito) {
-        idusuario = tokenManager.idUsuario.first()
-        viewModel.informacionProductoEditarRetrofit(idusuario, idFilaCarrito)
+        viewModel.informacionProductoEditarRetrofit(idFilaCarrito)
     }
 
 
@@ -361,15 +357,16 @@ fun EditarProductoScreen(
                                     return@Button
                                 }
 
-                                // Llama tu endpoint de actualización/edición del carrito
-                                // Ajusta parámetros según tu API:
-                                viewModelGuardar.actualizarProductoEditadoRetrofit(
-                                    idusuario,
-                                    cantidad,
-                                    idFilaCarrito,
-                                    nota = nota.trim(),
-                                    opciones = seleccionParaEnviar(seleccion)
-                                )
+                                // el carrito está en el teléfono
+                                focusManager.clearFocus()
+                                val cantidadElegida = cantidad
+                                val notaElegida = nota.trim()
+                                val opcionesElegidas = seleccionParaEnviar(seleccion)
+                                scope.launch {
+                                    CarritoLocal.actualizar(idFilaCarrito, cantidadElegida, notaElegida, opcionesElegidas)
+                                    CustomToasty(ctx, "Actualizado", ToastType.SUCCESS)
+                                    navController.popBackStack()
+                                }
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -392,7 +389,6 @@ fun EditarProductoScreen(
             }
 
             if (isLoading) LoadingModal(isLoading = true)
-            if (isLoadingGuardar) LoadingModal(isLoading = true)
 
             if(showModalNotaRequerida){
                 CustomModal1BotonTitulo(showModalNotaRequerida, "Nota Requerida", notaStringQueEsRequerido, onDismiss = {showModalNotaRequerida = false})
@@ -426,29 +422,8 @@ fun EditarProductoScreen(
                 stringErrorReintentar,
                 ToastType.ERROR
             )
-        }
-    }
-
-    // manejar resultado de GUARDAR
-    resultadoGuardar?.getContentIfNotHandled()?.let { res ->
-        // Ajusta según tu backend:
-        if (res.success == 1 || res.success == 2) {
-            CustomToasty(
-                ctx,
-                "Actualizado",
-                ToastType.SUCCESS
-            )
-            navController.popBackStack()
-        } else if (res.success == 3) {
-            // el servidor rechazó las opciones
-            mostrarErroresOpciones = true
-            modalOpcionesMensaje = res.mensaje ?: stringErrorReintentar
-        } else {
-            CustomToasty(
-                ctx,
-                stringErrorReintentar,
-                ToastType.ERROR
-            )
+            // la fila ya no existe o el producto fue borrado
+            if (res.success == 2 || res.success == 3) navController.popBackStack()
         }
     }
 }

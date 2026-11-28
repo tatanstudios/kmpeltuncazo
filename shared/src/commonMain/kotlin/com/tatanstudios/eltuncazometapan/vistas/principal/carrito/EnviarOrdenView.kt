@@ -79,8 +79,6 @@ import com.tatanstudios.eltuncazometapan.model.modelos.ModeloResumenProductoOrde
 import com.tatanstudios.eltuncazometapan.model.rutas.Routes
 import com.tatanstudios.eltuncazometapan.resources.*
 import com.tatanstudios.eltuncazometapan.ui.theme.AppColors
-import com.tatanstudios.eltuncazometapan.viewmodel.BorrarCarritoComprasViewModel
-import com.tatanstudios.eltuncazometapan.viewmodel.EnviarOrdenFinalViewModel
 import com.tatanstudios.eltuncazometapan.viewmodel.EnviarOrdenWhatsappViewModel
 import com.tatanstudios.eltuncazometapan.viewmodel.InformacionOrdenParaEnviarViewModel
 import kotlinx.coroutines.flow.first
@@ -93,6 +91,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.gestures.detectTapGestures
+import com.tatanstudios.eltuncazometapan.model.modelos.ModeloDireccionesArray
+import com.tatanstudios.eltuncazometapan.extras.DireccionesLocal
+import com.tatanstudios.eltuncazometapan.extras.CarritoLocal
 
 private val colorFondo = Color(0xFFF6F4FA)
 private val colorTexto = Color(0xFF1F1B24)
@@ -104,9 +105,7 @@ private val colorWhatsapp = Color(0xFF25D366)
 fun EnviarOrdenScreen(
     navController: NavHostController,
     viewModel: InformacionOrdenParaEnviarViewModel = viewModel { InformacionOrdenParaEnviarViewModel() },
-    viewModelEnviarOrden: EnviarOrdenFinalViewModel = viewModel { EnviarOrdenFinalViewModel() },
     viewModelWhatsapp: EnviarOrdenWhatsappViewModel = viewModel { EnviarOrdenWhatsappViewModel() },
-    viewModelBorrarCarrito: BorrarCarritoComprasViewModel = viewModel { BorrarCarritoComprasViewModel() },
 ) {
     val ctx = LocalPlatformContext.current
     val scope = rememberCoroutineScope()
@@ -114,8 +113,6 @@ fun EnviarOrdenScreen(
 
     val isLoadingWhatsapp by viewModelWhatsapp.isLoading.collectAsState()
     val resultadoWhatsapp by viewModelWhatsapp.resultado.collectAsState()
-    val isLoadingBorrar by viewModelBorrarCarrito.isLoading.collectAsState()
-    val resultadoBorrar by viewModelBorrarCarrito.resultado.collectAsState()
 
     // WhatsApp: confirmar antes de abrir y preguntar al volver si ya se envió
     var showModalWhatsapp by remember { mutableStateOf(false) }
@@ -123,17 +120,11 @@ fun EnviarOrdenScreen(
 
     val isLoading by viewModel.isLoading.collectAsState()
     val resultado by viewModel.resultado.collectAsState()
-    val isLoadingEnviarOrden by viewModelEnviarOrden.isLoading.collectAsState()
-    val resultadoEnviarOrden by viewModelEnviarOrden.resultado.collectAsState()
-
-    var idusuario by remember { mutableStateOf("") }
     var info by remember { mutableStateOf<ModeloInformacionOrdenParaEnviar?>(null) }
     var nota by remember { mutableStateOf("") }
 
-    val versionLocal = getVersionName(ctx)
-
-    // confirmar envío
-    var showModalConfirmar by remember { mutableStateOf(false) }
+    // dirección de entrega elegida (guardada en el teléfono)
+    var direccion by remember { mutableStateOf<ModeloDireccionesArray?>(null) }
 
     // avisos (cerrado, mínimo, etc.)
     var showModalAviso by remember { mutableStateOf(false) }
@@ -141,21 +132,20 @@ fun EnviarOrdenScreen(
     var modalMensaje by remember { mutableStateOf("") }
     var avisoSinDireccion by remember { mutableStateOf(false) }
 
-    // orden enviada: al cerrar el aviso se va a "Órdenes"
-    var showModalEnviada by remember { mutableStateOf(false) }
-
-    // se recarga al volver (por ejemplo, después de cambiar la dirección)
+    // se recarga al volver (por ejemplo, después de agregar o cambiar la dirección)
     LifecycleResumeEffect(Unit) {
-        scope.launch {
-            idusuario = TokenManager.idUsuario.first()
-            viewModel.informacionOrdenParaEnviarRetrofit(idusuario)
-        }
+        scope.launch { direccion = DireccionesLocal.elegida() }
+        viewModel.informacionOrdenParaEnviarRetrofit()
         onPauseOrDispose { }
     }
 
     val datos = info
     val localAbierto = datos?.abierto != 0
-    val puedeOrdenar = datos?.minimo == 1 && localAbierto
+    val productosOk = datos?.minimo == 1
+    val puedeOrdenar = productosOk && localAbierto && direccion != null
+    val irADirecciones = {
+        navController.navigate(Routes.VistaMisDirecciones.createRoute(0)) { launchSingleTop = true }
+    }
 
     // en iPhone el teclado no trae botón para ocultarse: se cierra con "Listo" o tocando fuera
     val focusManager = LocalFocusManager.current
@@ -171,15 +161,18 @@ fun EnviarOrdenScreen(
         },
         bottomBar = {
             if (datos != null) {
-                // 1 = solo orden normal, 2 = solo WhatsApp, 3 = ambas
-                val modo = datos.modoPedido
+                // los pedidos se envían solo por WhatsApp
                 BarraConfirmar(
-                    total = datos.total ?: "",
+                    total = "$" + (datos.total ?: ""),
                     habilitado = puedeOrdenar,
-                    avisoCerrado = if (!localAbierto) "El local está cerrado" else null,
-                    mostrarNormal = modo != 2,
-                    mostrarWhatsapp = modo == 2 || modo == 3,
-                    onConfirmar = { focusManager.clearFocus(); showModalConfirmar = true },
+                    avisoCerrado = when {
+                        !localAbierto -> "El local está cerrado"
+                        direccion == null -> "Agrega una dirección de entrega"
+                        else -> null
+                    },
+                    mostrarNormal = false,
+                    mostrarWhatsapp = true,
+                    onConfirmar = { },
                     onWhatsapp = { focusManager.clearFocus(); showModalWhatsapp = true }
                 )
             }
@@ -210,13 +203,11 @@ fun EnviarOrdenScreen(
                         )
                     }
 
-                    // ── mínimo de consumo ──
-                    if (datos.minimo != 1) {
-                        AvisoMinimo(
-                            faltante = datos.faltante,
-                            minimo = datos.minimoConsumo,
-                            mensaje = datos.mensaje,
-                            onSeguirComprando = { navegarAlMenuPrincipal(navController) }
+                    // ── productos que no se pueden pedir (desactivados u opciones que cambiaron) ──
+                    if (!productosOk) {
+                        AvisoCarrito(
+                            mensaje = datos.mensaje ?: "Revisa tu carrito: hay productos que no se pueden pedir.",
+                            onRevisar = { navController.popBackStack() }
                         )
                     }
 
@@ -229,6 +220,20 @@ fun EnviarOrdenScreen(
 
                         HorizontalDivider(color = Color(0xFFE3E0EA), modifier = Modifier.padding(top = 12.dp, bottom = 10.dp))
 
+                        // subtotal y envío
+                        val cobraEnvio = (datos.envio?.toDoubleOrNull() ?: 0.0) > 0.0
+                        FilaMontoOrden(stringResource(Res.string.subtotal), "$" + (datos.subtotal ?: ""))
+                        FilaMontoOrden("Envío", if (cobraEnvio) "$" + datos.envio else "Gratis", if (cobraEnvio) colorTexto else AppColors.colorVerde)
+                        if (cobraEnvio && !datos.envioTexto.isNullOrBlank()) {
+                            Text(
+                                text = datos.envioTexto,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorAviso,
+                                modifier = Modifier.padding(bottom = 4.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = stringResource(Res.string.total),
@@ -238,7 +243,7 @@ fun EnviarOrdenScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                text = datos.total ?: "",
+                                text = "$" + (datos.total ?: ""),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = AppColors.colorAppPrimary
@@ -246,43 +251,56 @@ fun EnviarOrdenScreen(
                         }
                     }
 
-                    // ── dirección de entrega ──
+                    // ── dirección de entrega (guardada en el teléfono) ──
+                    val dir = direccion
                     Tarjeta(
                         icono = Icons.Filled.LocationOn,
                         titulo = stringResource(Res.string.direccion_de_entrega),
-                        accion = stringResource(Res.string.orden_cambiar),
-                        onAccion = {
-                            navController.navigate(Routes.VistaMisDirecciones.createRoute(0)) {
-                                launchSingleTop = true
-                            }
-                        }
+                        accion = if (dir != null) stringResource(Res.string.orden_cambiar) else null,
+                        onAccion = irADirecciones
                     ) {
-                        Text(
-                            text = datos.cliente ?: "",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colorTexto
-                        )
-                        if (!datos.telefono.isNullOrBlank()) {
+                        if (dir == null) {
                             Text(
-                                text = datos.telefono,
+                                text = "¿A dónde llevamos tu orden?",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Color.Gray
                             )
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = datos.direccion ?: "",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colorTexto
-                        )
-                        if (!datos.referencia.isNullOrBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Button(
+                                onClick = irADirecciones,
+                                shape = RoundedCornerShape(26.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = AppColors.colorAppPrimary)
+                            ) {
+                                Text("Agregar dirección", fontWeight = FontWeight.Bold)
+                            }
+                        } else {
                             Text(
-                                text = stringResource(Res.string.punto_referencia) + ": " + datos.referencia,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.Gray,
-                                modifier = Modifier.padding(top = 2.dp)
+                                text = dir.nombre ?: "",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colorTexto
                             )
+                            if (!dir.telefono.isNullOrBlank()) {
+                                Text(
+                                    text = dir.telefono,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.Gray
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = dir.direccion ?: "",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colorTexto
+                            )
+                            if (!dir.punto_referencia.isNullOrBlank()) {
+                                Text(
+                                    text = stringResource(Res.string.punto_referencia) + ": " + dir.punto_referencia,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.Gray,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                            }
                         }
                     }
 
@@ -333,41 +351,7 @@ fun EnviarOrdenScreen(
                         showModalAviso = false
                         if (avisoSinDireccion) {
                             avisoSinDireccion = false
-                            navController.navigate(Routes.VistaMisDirecciones.createRoute(0)) {
-                                launchSingleTop = true
-                            }
-                        }
-                    }
-                )
-            }
-
-            if (showModalConfirmar) {
-                CustomModal2Botones(
-                    showDialog = true,
-                    message = stringResource(Res.string.orden_confirmar_pregunta),
-                    icono = Icons.Filled.ReceiptLong,
-                    onDismiss = { showModalConfirmar = false },
-                    onAccept = {
-                        showModalConfirmar = false
-                        viewModelEnviarOrden.enviarOrdenRetrofit(idusuario, nota.trim(), versionLocal)
-                    },
-                    txtBtnAceptar = stringResource(Res.string.si),
-                    txtBtnCancelar = stringResource(Res.string.no),
-                )
-            }
-
-            if (showModalEnviada) {
-                CustomModal1BotonTitulo(
-                    showModalEnviada,
-                    stringResource(Res.string.orden_enviada_titulo),
-                    stringResource(Res.string.orden_enviada_mensaje),
-                    icono = Icons.Filled.CheckCircle,
-                    colorIcono = AppColors.colorVerde,
-                    onDismiss = {
-                        showModalEnviada = false
-                        navController.navigate(Routes.VistaPrincipal.createRoute("ordenes")) {
-                            popUpTo(0) { inclusive = true }
-                            launchSingleTop = true
+                            irADirecciones()
                         }
                     }
                 )
@@ -383,7 +367,8 @@ fun EnviarOrdenScreen(
                     onDismiss = { showModalWhatsapp = false },
                     onAccept = {
                         showModalWhatsapp = false
-                        viewModelWhatsapp.enviarOrdenWhatsappRetrofit(idusuario, nota.trim())
+                        val d = direccion
+                        if (d == null) irADirecciones() else viewModelWhatsapp.enviarOrdenWhatsappRetrofit(d, nota.trim())
                     },
                     txtBtnAceptar = stringResource(Res.string.si),
                     txtBtnCancelar = stringResource(Res.string.no),
@@ -400,7 +385,11 @@ fun EnviarOrdenScreen(
                     onDismiss = { showModalWhatsappEnviado = false },
                     onAccept = {
                         showModalWhatsappEnviado = false
-                        viewModelBorrarCarrito.eliminarCarritoComprasRetrofit(idusuario)
+                        // pedido enviado: se vacía el carrito del teléfono y se vuelve al menú
+                        scope.launch {
+                            CarritoLocal.vaciar()
+                            navegarAlMenuPrincipal(navController)
+                        }
                     },
                     txtBtnAceptar = stringResource(Res.string.orden_whatsapp_si_enviado),
                     txtBtnCancelar = stringResource(Res.string.orden_whatsapp_no_enviado),
@@ -408,44 +397,26 @@ fun EnviarOrdenScreen(
             }
 
             if (isLoading && datos == null) LoadingModal(isLoading = true)
-            if (isLoadingEnviarOrden || isLoadingWhatsapp || isLoadingBorrar) LoadingModal(isLoading = true)
+            if (isLoadingWhatsapp) LoadingModal(isLoading = true)
         }
     }
 
     val stringError = stringResource(Res.string.error_reintentar_de_nuevo)
+    val stringCarritoVacio = stringResource(Res.string.carrito_vacio)
 
     // ── cargar información ──
     resultado?.getContentIfNotHandled()?.let { result ->
         when (result.success) {
-            1 -> {
-                // cliente sin dirección
-                modalTitulo = "Nota"
-                modalMensaje = "Se necesita una dirección de entrega"
-                avisoSinDireccion = true
-                showModalAviso = true
-            }
             2 -> info = result
+            3 -> {
+                // el carrito quedó vacío
+                CustomToasty(ctx, stringCarritoVacio, ToastType.INFO)
+                navController.popBackStack()
+            }
             else -> {
                 CustomToasty(ctx, stringError, ToastType.ERROR)
                 navController.popBackStack()
             }
-        }
-    }
-
-    // ── enviar orden ──
-    resultadoEnviarOrden?.getContentIfNotHandled()?.let { result ->
-        when (result.success) {
-            // 1 = cerrado por horario, 2 = cerrado desde el panel: el mensaje dice cuándo abre y el motivo
-            1, 2 -> {
-                modalTitulo = result.titulo ?: "Local cerrado"
-                modalMensaje = result.mensaje ?: "Cerrado"
-                showModalAviso = true
-                // se recarga para mostrar el aviso y desactivar el botón
-                viewModel.informacionOrdenParaEnviarRetrofit(idusuario)
-            }
-            3, 4 -> { modalTitulo = "Nota"; modalMensaje = result.mensaje ?: ""; showModalAviso = true } // mínimo, carrito/opciones
-            5 -> showModalEnviada = true
-            else -> CustomToasty(ctx, stringError, ToastType.ERROR)
         }
     }
 
@@ -457,13 +428,14 @@ fun EnviarOrdenScreen(
                 modalTitulo = result.titulo ?: "Local cerrado"
                 modalMensaje = result.mensaje ?: "Cerrado"
                 showModalAviso = true
-                viewModel.informacionOrdenParaEnviarRetrofit(idusuario)
+                viewModel.informacionOrdenParaEnviarRetrofit()
             }
             3, 4 -> {
                 modalTitulo = result.titulo ?: "Nota"
                 modalMensaje = result.mensaje ?: ""
+                avisoSinDireccion = result.titulo == "Dirección"
                 showModalAviso = true
-                viewModel.informacionOrdenParaEnviarRetrofit(idusuario)
+                viewModel.informacionOrdenParaEnviarRetrofit()
             }
             5 -> {
                 val url = result.url
@@ -483,10 +455,6 @@ fun EnviarOrdenScreen(
         }
     }
 
-    // ── carrito vaciado después de enviar por WhatsApp ──
-    resultadoBorrar?.getContentIfNotHandled()?.let {
-        navegarAlMenuPrincipal(navController)
-    }
 }
 
 // ── piezas de la pantalla ─────────────────────────────────────────────────────
@@ -580,7 +548,7 @@ private fun FilaResumen(producto: ModeloResumenProductoOrden) {
 }
 
 @Composable
-private fun AvisoMinimo(faltante: String?, minimo: String?, mensaje: String?, onSeguirComprando: () -> Unit) {
+private fun AvisoCarrito(mensaje: String, onRevisar: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -592,27 +560,26 @@ private fun AvisoMinimo(faltante: String?, minimo: String?, mensaje: String?, on
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(Res.string.minimo_de_consumo),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = colorAviso
-                )
-                Text(
-                    text = if (!faltante.isNullOrBlank() && !minimo.isNullOrBlank())
-                        stringResource(Res.string.orden_te_faltan, faltante, minimo)
-                    else mensaje ?: "",
+                    text = mensaje,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = colorTexto,
-                    modifier = Modifier.padding(top = 2.dp)
+                    color = colorTexto
                 )
                 TextButton(
-                    onClick = onSeguirComprando,
+                    onClick = onRevisar,
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
                 ) {
-                    Text(stringResource(Res.string.orden_seguir_comprando), color = colorAviso, fontWeight = FontWeight.Bold)
+                    Text("Revisar carrito", color = colorAviso, fontWeight = FontWeight.Bold)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FilaMontoOrden(etiqueta: String, valor: String, colorValor: Color = colorTexto) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(etiqueta, style = MaterialTheme.typography.bodyMedium, color = Color.Gray, modifier = Modifier.weight(1f))
+        Text(valor, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = colorValor)
     }
 }
 
